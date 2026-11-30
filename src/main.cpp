@@ -1285,7 +1285,7 @@ static void touchKeyboardSet(const game::Typing* typing, int ww, int wh)   // nu
     }
     bool digits = false;
     for (const game::Typing::Label& l : typing->labels)
-        digits = digits || l.text.find_first_of("0123456789$-") != std::string::npos;
+        digits = digits || l.text.find_first_of("0123456789") != std::string::npos;
     gTouchKeys.kb = hotd::touch::keyboard(float(ww), float(wh), digits);
     game::TypingHud::bottomLimit = gTouchKeys.kb.top / float(std::max(wh, 1)) - 0.008f;
 }

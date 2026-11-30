@@ -59,7 +59,7 @@ int main()
     // the typing keyboard: every character of the game's words, on screen, no key over another
     for (const bool digits : {false, true}) {
         const auto kb = hotd::touch::keyboard(2340, 1080, digits);
-        const std::string need = std::string("ABCDEFGHIJKLMNOPQRSTUVWXYZ '\",.:;!?") + (digits ? "0123456789$-" : "");
+        const std::string need = std::string("ABCDEFGHIJKLMNOPQRSTUVWXYZ ") + (digits ? "0123456789" : "");
         for (const char c : need) {
             int found = 0;
             for (const auto& k : kb.keys) found += k.ch == c;

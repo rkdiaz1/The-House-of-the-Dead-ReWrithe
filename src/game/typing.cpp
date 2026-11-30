@@ -1,5 +1,6 @@
 // The Typing of the Dead 0 (typing.h): prompts, lock-on, the letters' shots, the attack window, the stats, the
 // scripted typist.
+#include "util/touch_ui.h"
 #include "game/typing.h"
 
 #include "game/audio.h"
@@ -426,7 +427,8 @@ bool Typing::inPlay(Runtime& rt)
 
 bool Typing::skippable(char c) const
 {
-    return cfg_.autoSkipPunct && c != ' ' && !std::isalnum(static_cast<unsigned char>(c));
+    // (a phone: its keyboard has no punctuation keys, so it is always passed over)
+    return (HOTD_TOUCH || cfg_.autoSkipPunct) && c != ' ' && !std::isalnum(static_cast<unsigned char>(c));
 }
 void Typing::skipPunct(Target& t) const
 {

@@ -22,5 +22,5 @@ Code: `src/util/touch_ui.h` (gesture rules, test `tests/touch_ui_test.cpp`), `to
 - Picture defaults: 60 FPS with Smooth Motion (or up to 120 FPS in Video), menus at 60, no live demo behind the menu.
   Shadow Depth 24 (64 is MAME's curve, which turns every shade up to 64 black).
 - Auto Reload off (Controls): a pistol button above the bullets reloads.
-- The Typing of the Dead 0 has its own see-through keyboard (digits only while a word needs them); the words stay above it.
+- The Typing of the Dead 0 has its own see-through keyboard (letters and space; digits only while a word needs them; punctuation is skipped by itself); the words stay above it.
 - The app icon is this port's own drawing.

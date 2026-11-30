@@ -181,10 +181,12 @@ struct Keyboard {
 };
 inline Keyboard keyboard(float ww, float wh, bool digits)
 {
-    static const char* const kRows[] = {"1234567890$-", "QWERTYUIOP'\"", "ASDFGHJKL:;", "ZXCVBNM ,.!?"};
-    constexpr float kSpace = 3.0f, kUnits = 14.0f;   // the widest row, in key widths
+    // letters, digits and space only: the phone passes punctuation over by itself (game/typing.cpp)
+    static const char* const kRows[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM "};
+    constexpr float kSpace = 3.0f, kUnits = 10.0f;   // the widest row, in key widths
     Keyboard kb;
-    const float unit = ww * 0.92f / kUnits, rowH = wh * 0.095f, bottom = wh * 0.985f;
+    // (narrower than the screen: the end keys stay within a thumb's reach, clear of the rounded corners)
+    const float unit = ww * 0.76f / kUnits, rowH = wh * 0.095f, bottom = wh * 0.985f;
     const int first = digits ? 0 : 1;
     kb.top = bottom - rowH * float(4 - first);
     for (int row = first; row < 4; ++row) {
@@ -192,7 +194,7 @@ inline Keyboard keyboard(float ww, float wh, bool digits)
         for (const char* c = kRows[row]; *c; ++c)
             units += *c == ' ' ? kSpace : 1.0f;
         float x = (ww - units * unit) * 0.5f;
-        const float y = kb.top + rowH * float(row - first), gap = unit * 0.05f;
+        const float y = kb.top + rowH * float(row - first), gap = unit * 0.04f;
         for (const char* c = kRows[row]; *c; ++c) {
             const float w = (*c == ' ' ? kSpace : 1.0f) * unit;
             kb.keys.push_back({*c, x + gap, y + gap, w - 2 * gap, rowH - 2 * gap});

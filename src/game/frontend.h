@@ -1312,6 +1312,7 @@ private:
     void remakeBossMode();
     void remakeBossTimes(int mode, int highlight);
     void remakeRanking();
+    void remakePcPhone();
     void remakePcMode();
     void remakePcPanel(int p, int x, int y);    // the PC's two panels: one on a tombstone (x, y its top left)
     void remakePcPanel4(int p, int x, int y);   // 4P: a quarter panel

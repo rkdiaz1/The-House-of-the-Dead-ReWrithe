@@ -46,20 +46,71 @@ struct Layer {
     }
 };
 
-// our own pistol drawing, in a square from -1 to 1 (y down): slide, frame, trigger guard and grip
-bool inPistol(float u, float v)
+// the reload button's picture: our own pixel art in the arcade's 90s manner, 40 x 40: three cartridges inside a ring
+// of two chasing arrows, a black outline round each shape. Drawn in whole blocks of screen pixels, so it stays crisp
+constexpr int kArt = 40;
+
+// a cartridge, 5 wide: h/c/d the copper bullet (lit, middle, shade), k the crimp, w/y/b/s the brass case
+constexpr const char* kCartridge[] = {"..h..", ".hcd.", ".hcd.", "hhccd", "hwccd", "hhccd", "kkkkk", "ywybs", "ywybs",
+                                      "ywybs", "ywybs", "ywybs", "ywybs", "ywybs", "kssbk", "ywybs", "bbbss"};
+constexpr int kCartridgeRows = int(sizeof kCartridge / sizeof kCartridge[0]);
+
+uint32_t cartridgeColour(char c)
 {
-    const auto box = [&](float x0, float y0, float x1, float y1) { return u >= x0 && u <= x1 && v >= y0 && v <= y1; };
-    if (box(-0.56f, -0.34f, 0.50f, -0.08f) || box(-0.50f, -0.42f, -0.40f, -0.34f) || box(0.34f, -0.42f, 0.46f, -0.34f))
-        return true;   // the slide and its sights
-    if (box(-0.44f, -0.08f, 0.50f, 0.06f))
-        return true;   // the frame
-    if (v >= 0.06f && v <= 0.52f) {   // the grip, leaning back
-        const float lean = (v - 0.06f) * 0.42f;
-        if (u >= 0.14f + lean && u <= 0.44f + lean)
-            return true;
+    switch (c) {
+    case 'h': return 0xFFB070;
+    case 'c': return 0xD86830;
+    case 'd': return 0x8C3418;
+    case 'k': return 0x5A3408;
+    case 'w': return 0xFFFBD0;
+    case 'y': return 0xF8D048;
+    case 'b': return 0xC89020;
+    case 's': return 0x845808;
+    default: return 0;
     }
-    return box(-0.14f, 0.06f, 0.20f, 0.26f) && !box(-0.07f, 0.06f, 0.20f, 0.19f);   // the trigger guard
+}
+
+std::vector<uint32_t> reloadArt()   // 0xRRGGBB; 0: nothing there; kBlack: the outline
+{
+    constexpr uint32_t kBlack = 0x010101;
+    std::vector<uint32_t> art(kArt * kArt, 0);
+    const float c = float(kArt) * 0.5f, pi = 3.14159265f;
+    // the two arrows: each an arc going clockwise (angles from 3 o'clock, y down), its head at the far end
+    for (int y = 0; y < kArt; ++y)
+        for (int x = 0; x < kArt; ++x) {
+            const float dx = float(x) + 0.5f - c, dy = float(y) + 0.5f - c, r = std::sqrt(dx * dx + dy * dy);
+            float deg = std::atan2(dy, dx) * 180.0f / pi;
+            if (deg < 0)
+                deg += 360.0f;
+            const float a = std::fmod(deg + 180.0f - 35.0f, 180.0f);   // 0 at an arrow's tail (35 and 215 degrees)
+            bool on = false;
+            if (a <= 108.0f)
+                on = r >= 14.0f && r <= 17.0f;
+            else if (a <= 146.0f) {   // the head: a wedge narrowing to its point
+                const float half = 5.0f * (146.0f - a) / 38.0f;
+                on = std::fabs(r - 15.5f) <= half;
+            }
+            if (on)   // arcade shading: a light rim outside, a dark one inside
+                art[size_t(y * kArt + x)] = r > 16.2f ? 0xFFE060 : r > 14.9f ? 0xF88818 : 0xC82010;
+        }
+    // the cartridges side by side, the middle one a step higher
+    for (int i = 0; i < 3; ++i) {
+        const int left = 11 + i * 6, top = i == 1 ? 10 : 12;
+        for (int y = 0; y < kCartridgeRows; ++y)
+            for (int x = 0; x < 5; ++x)
+                if (const uint32_t col = cartridgeColour(kCartridge[y][x]))
+                    art[size_t((top + y) * kArt + left + x)] = col;
+    }
+    const std::vector<uint32_t> shapes = art;
+    for (int y = 0; y < kArt; ++y)
+        for (int x = 0; x < kArt; ++x)
+            if (!shapes[size_t(y * kArt + x)]) {
+                for (int oy = -1; oy <= 1; ++oy)
+                    for (int ox = -1; ox <= 1; ++ox)
+                        if (x + ox >= 0 && x + ox < kArt && y + oy >= 0 && y + oy < kArt && shapes[size_t((y + oy) * kArt + x + ox)])
+                            art[size_t(y * kArt + x)] = kBlack;
+            }
+    return art;
 }
 
 } // namespace
@@ -69,27 +120,19 @@ void drawReloadButton(const hotd::touch::Button& b, bool pressed, int ww, int wh
     static Layer layer;
     if (b.r < 8.0f || !layer.init())
         return;
-    const int d = int(b.r * 2.0f) + 2;
+    const int block = std::max(1, int(b.r * 2.0f / float(kArt) + 0.5f)), d = kArt * block;
     const std::string key = std::to_string(d) + (pressed ? "p" : "");
     if (key != layer.key) {
+        const std::vector<uint32_t> art = reloadArt();
         Picture p(d, d);
-        const float c = float(d) * 0.5f, ring = std::max(3.0f, b.r * 0.08f);
         for (int y = 0; y < d; ++y)
             for (int x = 0; x < d; ++x) {
-                const float dx = float(x) + 0.5f - c, dy = float(y) + 0.5f - c, dist = std::sqrt(dx * dx + dy * dy);
-                const int cover = int(std::clamp(b.r - dist + 0.5f, 0.0f, 1.0f) * 255.0f);
-                if (!cover)
-                    continue;
-                if (dist > b.r - ring)
-                    p.blend(x, y, 210, 36, 24, cover * 225 / 255);
-                else
-                    p.blend(x, y, pressed ? 150 : 12, pressed ? 24 : 10, pressed ? 16 : 10, pressed ? 200 : 125);
-                int hits = 0;   // 4 samples a pixel: the pistol's edges smooth
-                for (int s = 0; s < 4; ++s)
-                    hits += inPistol((dx + float(s & 1) * 0.5f - 0.25f) / (b.r * 0.92f),
-                                     (dy + float(s >> 1) * 0.5f - 0.25f) / (b.r * 0.92f)) ? 1 : 0;
-                if (hits)
-                    p.blend(x, y, 245, 238, 228, hits * 235 / 4);
+                const int gx = x / block, gy = y / block;
+                const float dx = float(gx) + 0.5f - float(kArt) * 0.5f, dy = float(gy) + 0.5f - float(kArt) * 0.5f;
+                if (dx * dx + dy * dy <= 19.5f * 19.5f)   // a dark disc (a red flash while pressed), the scene seen through it
+                    p.blend(x, y, pressed ? 190 : 10, pressed ? 40 : 6, pressed ? 16 : 14, pressed ? 190 : 130);
+                if (const uint32_t col = art[size_t(gy * kArt + gx)])
+                    p.blend(x, y, int(col >> 16), int((col >> 8) & 255), int(col & 255), 240);
             }
         layer.ov.setImage(p.px, d, d);
         layer.key = key;

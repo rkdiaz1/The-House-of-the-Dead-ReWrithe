@@ -6,6 +6,7 @@
 #include "game/frontend.h"
 
 #include "port/game.h"
+#include "util/touch_ui.h"
 #include "util/utf8.h"
 
 #include <algorithm>
@@ -294,6 +295,10 @@ void Frontend::remakePcMode()
     rebuild_ = [this]() { remakePcMode(); };
     rGrid_ = true;
     rArt_ = 0xA4;
+    if (HOTD_TOUCH) {   // a phone: one player, one big stone in the middle (frontend_remake_pages.cpp drawRPage)
+        remakePcPhone();
+        return;
+    }
     const int ox = (cw_ - kWidth) / 2;   // (the PC's 640 x 480 layout on the tombstones, centred)
     if (pcSeats == 4) {
         for (int p = 0; p < (charSel ? charSelPlayers : 4); ++p)   // (charsel: the players in the game)
@@ -340,6 +345,65 @@ void Frontend::remakePcMode()
         else
             remakeFocus(0);
     }
+}
+
+// the phone's select (one player): one tombstone in the middle, a big portrait, the name between two big arrows, the
+// ratings (PC Mode only), then wide buttons a thumb can hit. The way back is the Back button at the bottom right
+void Frontend::remakePcPhone()
+{
+    const int ch = pcChars[0], mid = cw_ / 2;
+    Widget* title = rWidget(0, 14, cw_, 48, &Frontend::drawRLabel, charSel ? std::string("Character Select") : label(2));
+    title->user = 0xFFF2E6, title->seed = 37;
+    const int picY = charSel ? 74 : 66, picH = charSel ? 232 : 164;
+    if (ch != 0) {
+        const auto& c = Chars::pm_table(ch);
+        Widget* pic = rWidget(mid - 140, picY, 280, picH, &Frontend::drawRSprite);
+        pic->id = int16_t(pcPortraitId(ch, false));
+        pic->user = 2;   // (drawn as large as the room, centred)
+        if (const std::vector<std::string> notes = pcExtraNotes(ch); !notes.empty()) {
+            Widget* n = rWidget(mid - 140, picY + picH - 20, 280, 22, &Frontend::drawRLabel, notes[0]);
+            n->user = 0xE0C020, n->seed = 70;
+        }
+        if (!charSel) {
+            const std::string hp = std::to_string(c.hp), rounds = std::to_string(c.rounds);
+            const struct { int lid; std::string value; } rows[5] = {
+                {0x51, hp}, {0x52, rounds}, {0x53, label(rating(c.damage, 0.8f, 1.2f))},
+                {0x54, label(rating(float(c.reload_ms), 200.0f, 300.0f))}, {0x55, label(rating(c.hit_size, 0.8f, 1.2f))}};
+            for (int i = 0; i < 5; ++i) {
+                Widget* s = rWidget(mid - 130, 278 + i * 20, 260, 20, &Frontend::drawRStat, label(rows[i].lid));
+                s->value = rows[i].value;
+                s->user = 17;
+                s->seed = 600 + i;
+            }
+        }
+    }
+    const int nameY = charSel ? 314 : 232;
+    Widget* name = rWidget(mid - 150, nameY, 300, 44, &Frontend::drawRLabel, ch == 0 ? std::string(label(0x50)) : Chars::pm_table(ch).name);
+    name->user = 0xFFF2E6, name->seed = 43;
+    name->fitW = 290;
+    for (int d = 0; d < 2; ++d) {   // the arrows beside the stone, level with the portrait
+        Widget* a = rWidget(d ? mid + 200 : mid - 300, picY + picH / 2 - 60, 100, 120, &Frontend::drawRSide);
+        a->user = d;
+        setHandlers(a, [this, d](Widget&) { pcModeStep(0, d ? 1 : -1); }, &Frontend::hitRect);
+        a->nav = true;
+    }
+    Widget* start = rStripButton(mid - 140, charSel ? 366 : 384, 280, 52, label(0x4F), "", [this]() {
+        if (charSel) {
+            if (onCharSelectStart)
+                onCharSelectStart(false);
+        } else if (onPcModeStart)
+            onPcModeStart();
+    }, 310);
+    rHome_ = start;
+    if (charSel)
+        rStripButton(mid - 140, 426, 280, 44, "Default Characters", "", [this]() {
+            if (onCharSelectStart)
+                onCharSelectStart(true);
+        }, 311);
+    rHelp_[1] = 474;
+    remakePrompts(root_, false, [this]() { screenMainMenu(); });
+    if (remakeFirstFocus_ && !handShown_)
+        px_ = start->x + start->w / 2, py_ = start->y + start->h / 2;
 }
 
 // a tombstone's panel (0x420080's places, the panel at x, y): the portrait, the five ratings, the name between the arrows
@@ -450,7 +514,7 @@ void Frontend::charSelectOpen(int players)
 {
     walking_ = false;
     charSel = true;
-    charSelPlayers = std::clamp(players, 1, 4);
+    charSelPlayers = HOTD_TOUCH ? 1 : std::clamp(players, 1, 4);   // (a phone: one player)
     pcSeats = charSelPlayers >= 3 ? 4 : 2;
     for (int p = 0; p < 4; ++p) {
         pcReady[p] = false, pcCpu[p] = false;
@@ -465,6 +529,12 @@ void Frontend::charSelectOpen(int players)
 void Frontend::pcModeOpen(int players, const bool cpu[4], uint32_t seed)
 {
     charSel = false;
+    if (HOTD_TOUCH) {   // a phone: one player, no second seat
+        players = 1;
+        pcChars[1] = pcChars[2] = pcChars[3] = 0;
+        if (pcChars[0] == 0)
+            pcChars[0] = 1;
+    }
     pcSeats = players >= 3 ? 4 : 2;
     if (pcSeats == 4) {
         static const int kDefault[4] = {1, 2, 3, 4};   // Rogan, G, Rogan 2, G 2 (the 4P mode's bodies, docs/coop4.md)

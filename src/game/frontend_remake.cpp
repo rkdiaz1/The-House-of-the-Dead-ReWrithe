@@ -2560,7 +2560,7 @@ void Frontend::drawRStrip(Widget& w)
     }
     rPaper(float(x + sx - gx), float(y - gy), float(ww + 2 * gx), float(hh + 2 * gy), w.seed, tilt,
            lit || chosen ? 0 : w.user == 1 ? 2 : 1);
-    float th = big ? std::min(26.0f, float(hh) * 0.62f) : std::min(kPhone ? 20.0f : 15.0f, float(hh) * 0.6f);
+    float th = big ? std::min(26.0f, float(hh) * 0.62f) : std::min(kPhone ? (hh >= 44 ? 26.0f : 20.0f) : 15.0f, float(hh) * 0.6f);
     // polish (user 2026-11-03: the More Modes labels ran past their strips): a label too long for the paper (inside its
     // torn edges) smaller; a tag (none at present) a small red line under it
     const float room = float(ww) - 30.0f;

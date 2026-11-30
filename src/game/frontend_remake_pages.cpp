@@ -7,6 +7,7 @@
 #include "game/frontend.h"
 
 #include "port/game.h"
+#include "util/touch_ui.h"
 
 #include <algorithm>
 #include <cmath>
@@ -129,9 +130,13 @@ void Frontend::drawRPage(Widget&)
     if (rArt_ >= 0) {   // the picture at its 640 x 480, centred; PC Mode's 0xA4: only its two tombstones, soft edged
         const int id = rArt_, iw = spr_.width(id), ih = spr_.height(id);
         const std::vector<uint8_t>& img = glyphImage(id);
-        const float ox = float(cw_ - kWidth) / 2;
+        // a phone's select has one player: the left stone alone, larger, in the middle
+        const bool one = HOTD_TOUCH && id == 0xA4;
+        const float k = one ? 1.2f : 1.0f;
+        const float ox = one ? float(cw_) / 2 - 157.5f * k : float(cw_ - kWidth) / 2;
+        const float artW = one ? 316.0f * k : float(kWidth);
         if (iw > 0 && ih > 0 && img.size() >= size_t(iw) * size_t(ih) * 4)
-            rCached("ART" + std::to_string(id) + "," + std::to_string(cw_), ox, 0.0f, float(kWidth), float(kHeight), 0.0f, [&]() {
+            rCached("ART" + std::to_string(id) + "," + std::to_string(cw_), ox, 0.0f, artW, float(kHeight), 0.0f, [&]() {
                 const float S = ps_;
                 // a stone: x0..x1, its arch from y 7 (a half ellipse down to y 111), then straight down
                 auto stone = [](float u, float v, float x0, float x1) {
@@ -144,14 +149,14 @@ void Frontend::drawRPage(Widget&)
                     return d;
                 };
                 for (int py = 0; py < rph(); ++py)
-                    for (int pxl = std::max(0, int(ox * S)); pxl < std::min(rpw(), int((ox + float(kWidth)) * S) + 1); ++pxl) {
-                        const float u = float(pxl) / S - ox, v = float(py) / S;
+                    for (int pxl = std::max(0, int(ox * S)); pxl < std::min(rpw(), int((ox + artW) * S) + 1); ++pxl) {
+                        const float u = (float(pxl) / S - ox) / k, v = float(py) / S / k;
                         float a = 1.0f, edge = 1e9f;
                         if (id == 0xA4)
-                            edge = std::max(stone(u, v, 4.0f, 311.0f), stone(u, v, 322.0f, 638.0f)), a = clamp01((edge + 1.0f) / 4.0f);
+                            edge = one ? stone(u, v, 4.0f, 311.0f) : std::max(stone(u, v, 4.0f, 311.0f), stone(u, v, 322.0f, 638.0f)), a = clamp01((edge + 1.0f) / 4.0f);
                         else
                             a = clamp01(std::min(u, float(kWidth) - u) / 24.0f);
-                        a *= clamp01((float(kHeight) - v) / 44.0f);   // (the bottom fades into the backdrop)
+                        a *= clamp01((float(kHeight) - float(py) / S) / 44.0f);   // (the bottom fades into the backdrop)
                         if (a <= 0.0f)
                             continue;
                         const float sx = std::clamp(u * float(iw) / float(kWidth) - 0.5f, 0.0f, float(iw - 1));
@@ -238,8 +243,9 @@ void Frontend::drawRSprite(Widget& w)
     const std::vector<uint8_t>& img = glyphImage(w.id);
     if (iw <= 0 || ih <= 0)
         return;
-    const float s = std::min({w.user == 1 ? 0.5f : 1.0f, float(ww) / float(iw), float(hh) / float(ih)});
-    rImage(img, iw, ih, float(x) + (float(ww) - float(iw) * s) / 2, float(y), float(iw) * s, float(ih) * s, 1.0f);
+    const float s = std::min({w.user == 1 ? 0.5f : w.user == 2 ? 3.0f : 1.0f, float(ww) / float(iw), float(hh) / float(ih)});
+    const float dy = w.user == 2 ? (float(hh) - float(ih) * s) / 2 : 0.0f;
+    rImage(img, iw, ih, float(x) + (float(ww) - float(iw) * s) / 2, float(y) + dy, float(iw) * s, float(ih) * s, 1.0f);
 }
 
 void Frontend::drawRStat(Widget& w)

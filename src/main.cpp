@@ -6938,9 +6938,9 @@ int main(int argc, char* argv[])
         r.continueUnplayable = continueChapters;
         // fix140a (user 2026-11-10: "I do not expect VR to support online. Only single player"): a VR run starts one
         // player (no 2P / 4P / computer teammates / player 2's seat), and a second player's Start never joins
-        r.vrSolo = !gVrBackend.empty();
+        r.vrSolo = !gVrBackend.empty() || HOTD_TOUCH;   // (a phone too: one player, in seat 1)
         if (r.vrSolo) {
-            cfg.players = 1, cfg.soloSeat = 0;
+            cfg.players = 1, cfg.soloSeat = 0, r.soloSeat = 0;
             for (int p = 1; p < 4; ++p) cfg.seatBot[p] = 0;
         }
         // the experimental 4P mode (docs/coop4.md): seats 3 / 4; online the host's settings decide (each PC two seats)

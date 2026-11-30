@@ -6,6 +6,7 @@
 // original writes; the HUD composes those RAMs each frame (Hud, Arcade2D::compose).
 // Read from the typed decompilation / disassembly: UNVERIFIED (teaser), no capture proof, except the bank routines
 // (src/port/sprite_banks.cpp) and the per-player HUD state (src/port/hud_state.cpp), moved to the port and proven (proofs-5).
+#include "util/touch_ui.h"
 #include "game/runtime.h"
 #include "game/subtitles.h"
 
@@ -694,9 +695,10 @@ void Runtime::hud_start_prompt(int p, int which, int on)
 // hud_prompt_anim_a 0x20C50: on: PRESS START (0x40, 0x20760 hud_start_text_draw; no credit count in free play) by
 // coin_update's counter (bit 5, one phase in three off); off: the place cleared (hud_sprite_clear). The coin modes'
 // other prompt cycles (0x20870, 0x20CB0 / 0x20D80) need credits. UNVERIFIED (teaser)
-void Runtime::hud_prompt_anim(uint32_t, int x, int y, int, int on)
+void Runtime::hud_prompt_anim(uint32_t, int x, int y, int p, int on)
 {
-    const int phase = on == 0 || noStartPrompt ? 2 : int((mem.u32(kHudCounter) >> 5) % 3);   // (totd5: none in TotD 0)
+    // (a phone has one player: no PRESS START inviting the other seats; player 1's own stays, a tap answers it)
+    const int phase = on == 0 || noStartPrompt || (HOTD_TOUCH && p != 0) ? 2 : int((mem.u32(kHudCounter) >> 5) % 3);   // (totd5: none in TotD 0)
     if (phase == 2) {
         tilemap_clear_rect(kTileRam, x, y, 0x13, 4);   // hud_sprite_clear
         return;

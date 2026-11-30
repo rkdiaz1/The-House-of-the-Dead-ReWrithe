@@ -23,4 +23,5 @@ Code: `src/util/touch_ui.h` (gesture rules, test `tests/touch_ui_test.cpp`), `to
   Shadow Depth 24 (64 is MAME's curve, which turns every shade up to 64 black).
 - Auto Reload off (Controls): a pistol button above the bullets reloads.
 - The Typing of the Dead 0 has its own see-through keyboard (letters and space; digits only while a word needs them; punctuation is skipped by itself); the words stay above it.
-- The app icon is this port's own drawing.
+- The app icon is the PC version's own (a red crosshair, tools/make_neutral_icon.py). The reload button is our own pixel art.
+- One player only: no PRESS START for a second seat, and the character select shows one large character.

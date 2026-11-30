@@ -1626,7 +1626,7 @@ void Hud::drawPlaceholder(const Runtime& rt, int ww, int wh, int scale)
     const bool blink = rt.frameCount % 60 < 45;    // hud_ammo_draw's reload prompt: % 60 < 45
     const int16_t mode = rt.mem.at<int16_t>(G::game_mode);
     const uint32_t sub = rt.mem.u32(G::game_submode);
-    for (int p = 0; p < 2; ++p) {
+    for (int p = 0; p < (HOTD_TOUCH ? 1 : 2); ++p) {   // (a phone: one player)
         const Player& pl = rt.mem.at<Player>(G::players, uint32_t(p));
         std::vector<std::string> lines;
         char buf[64];

@@ -381,7 +381,7 @@ struct LaunchConfig {
     // vr.ini vignette); VR runs' rows only, -1 not set: vr.ini decides (launcher.ini vrview= / vrscreendist= /
     // vrscreensize= / vrcutscenes= / vrvignette=)
     int vrView = -1, vrScreenDist = -1, vrScreenSize = -1, vrCutscenes = -1, vrVignette = -1;
-    bool updateCheck = true;     // Options > System > Check for Updates (util/update_check.h)
+    bool updateCheck = !HOTD_TOUCH;     // Options > System > Check for Updates (util/update_check.h)
     // setup2: the version that last ran with these settings (launcher.ini lastversion=; another one: What's New once)
     std::string lastVersion;
     bool attractGore = true;     // Gameplay "Attract Gore": the attract demo blows parts off as the 1998 PC (port::gAttractGore)
@@ -420,7 +420,7 @@ struct LaunchConfig {
     // off); vsync: wait for the display's refresh (frameRate -1 overrides it); smooth: the 3D picture blended between
     // the last two game frames (render interpolation; game state untouched). launcher.ini framerate= display | unlimited
     // | N, vsync=, smooth=; --frame-rate, --vsync, --smooth
-    int frameRate = 0;
+    int frameRate = HOTD_TOUCH ? 60 : 0;   // (a phone: 60 with Smooth Motion, half the work of its 120 Hz)
     bool vsync = true;
     // angle (render/gl_backend.h): Video > Renderer: 0 Auto (OpenGL 3.3, else DirectX through ANGLE), 1 OpenGL, 2 DirectX
     // (ANGLE). launcher.ini renderer= auto | gl | angle, --renderer; applied at the next start
@@ -463,11 +463,11 @@ struct LaunchConfig {
                                  // logo2: the default)
     // menuperf (user 2026-10-26): the Remake menu's live background (the attract running behind it): 0 Auto (off on
     // integrated graphics, or when the menu's frames take too long), 1 On, 2 Off (livebg=; --live-bg auto|on|off)
-    int liveBackground = 0;
+    int liveBackground = HOTD_TOUCH ? 2 : 0;   // (a phone: off, the demo behind the menu drains the battery)
     // optui (user 2026-10-26: "the menu lags"): the menus' own frame rate cap (all front-end pages, the Gallery, the
     // Jukebox; the game follows frameRate): 0 Auto (by the graphics: 120 a card, 60 when the menu runs slow, 30
     // integrated), 30, 60, 120; never above the display's refresh (menufps=)
-    int menuFps = 0;
+    int menuFps = HOTD_TOUCH ? 60 : 0;
     uint32_t menuBlood = 0;     // blood2: the Remake menu's splatter pattern (menublood=; 0 none yet: a random one at the start)
     int galleryLayout = 0;   // gallery3: 0 the style's own (Classic; regallery: the Remake style's Resident Evil-like page), 1 the portraits (gallerylayout=; key K), 2 the Classic page in the Remake style
     int menuMusic = 12;          // audio: the main menu's song, a PC CD track 2-12 (default 12: Chapter 4, what the PC played; 11 = name entry)
@@ -489,7 +489,9 @@ struct LaunchConfig {
     // bugs4 (GitHub #23, render/gamma.h kBlack*): Video > Black Level, the arcade picture's black point in MAME's output
     // curve (64 = MAME's, the default; lower: the shadows' detail back, 0 = no curve). launcher.ini blacklevel=,
     // --black-level 0-64
-    int blackLevel = 64;
+    // (a phone's screen in daylight loses what MAME's curve leaves just above black, and the curve's black crushes the
+    // corners: 24 keeps their detail; docs/formats.md "Why the picture is darker than the cabinets")
+    int blackLevel = HOTD_TOUCH ? 24 : 64;
     // bugs4 (GitHub #20): Video > Variable Refresh Rate (G-Sync / FreeSync): Borderless covers the display exactly (not
     // one pixel taller: screen recorders' window capture may then show nothing), V-Sync off, each game frame presented
     // once at the game's own rate (57.52 / 60 Hz) for the display to follow. launcher.ini vrr=, --vrr 0|1

@@ -17,6 +17,7 @@
 #include "util/resolution.h"
 #include "util/utf8.h"
 #include "game/preview_art.h"
+#include "util/touch_ui.h"
 #include "game/subtitles.h"
 
 #include <algorithm>
@@ -58,6 +59,41 @@ static void questRows(std::vector<Frontend::Extra>& r)
     r.erase(std::remove_if(r.begin(), r.end(), [](const Frontend::Extra& e) {
                 return std::find_if(std::begin(kHidden), std::end(kHidden), [&e](const char* s) { return e.name == s; }) != std::end(kHidden);
             }), r.end());
+}
+
+// the phone (util/touch_ui.h HOTD_TOUCH): the rows a phone app has no use for are left out, and the rest say what they
+// do on a phone. The picture is set up for the phone already, so Video keeps only what a player may want to change
+static void phoneRows(std::vector<Frontend::Extra>& r)
+{
+    if (!HOTD_TOUCH)
+        return;
+    static const char* const kHidden[] = {
+        // Video
+        "Mixed Models", "PC Renderer", "Widen 2D Screens", "Menu Style", "Live Background", "Display Mode", "Display",
+        "Resolution", "Menu Frame Rate", "Vsync", "Smooth Motion", "VRR (G-Sync / FreeSync)", "Hit Sparks",
+        "Gun Muzzle Flash", "Shot Flash Size", "Blood Particles", "Hit Marks", "Transparency", "Renderer", "Menu Gamma",
+        "CRT Settings", "Crosshairs",
+        // Audio / Gameplay (Auto Reload is on the Controls page)
+        "Sound Chip", "Edge Reload", "Cut-scene Crosshairs", "PC Start-up Screens",
+        // Advanced
+        "Music Numbering", "Trailer Mode", "Teammate Crosshair Flashes", "4P Boss Hit Points", "4P Enemy Toughness",
+        // Mods (their folder is inside the app), System (an app is updated by installing the new one)
+        "No mods found", "More Mods", "Repair / Change Files", "Check for Updates", "What's New", "Desktop Shortcut",
+        "Add to Steam"};
+    r.erase(std::remove_if(r.begin(), r.end(), [](const Frontend::Extra& e) {
+                return std::find_if(std::begin(kHidden), std::end(kHidden), [&e](const char* s) { return e.name == s; }) != std::end(kHidden);
+            }), r.end());
+    for (Frontend::Extra& e : r) {
+        if (e.name == "Game Gamma") {
+            e.name = "Brightness";
+            e.help = "Higher is brighter. 1.00 is the original picture";
+        } else if (e.name == "Black Level") {
+            e.name = "Shadow Depth";
+            e.help = "Lower shows more in the dark corners; 64 is the deepest black";
+        } else if (e.name == "Models") {
+            e.help = "The 3D characters and scenery: arcade, or the 1998 home release";
+        }
+    }
 }
 
 const char* menuCategoryName(int category)
@@ -294,6 +330,7 @@ void menuReset(LaunchConfig& c, int page)
         c.touchCursor = d.touchCursor, c.gyroCursor = d.gyroCursor, c.touchCursorSens = d.touchCursorSens;
         c.gyroCursorSens = d.gyroCursorSens, c.mouseSens[0] = d.mouseSens[0], c.mouseSens[1] = d.mouseSens[1];   // (#36)
         for (int p = 0; p < 4; ++p) c.gunDev[p].clear(), c.gunName[p].clear();   // (ipolish: Light Guns: Assign)
+        if (HOTD_TOUCH) c.autoReload = d.autoReload;   // (the phone's Controls page has it)
         break;
     case kCatGameplay:
         c.lives = d.lives;   // (#30: Starting Lives / Max Lives)
@@ -433,15 +470,24 @@ std::vector<Frontend::Extra> menuCategoryRows(int category, LaunchConfig& c, con
         resetRow(r, h, category);
         return r;
     }
+    if (HOTD_TOUCH && category == kCatControls) {
+        r.push_back({"Auto Reload", [&c]() { return onOff(c.autoReload); }, [&c, save]() { c.autoReload = !c.autoReload; save(); },
+                     "On: an empty gun reloads by itself. Off: a reload button shows on the screen, above your bullets"});
+        listed(r, {"Off", "On"});
+        r.push_back({"Tap where you want to shoot", nullptr, nullptr, "The screen is your light gun: each tap is a shot where you touch"});
+        r.push_back({"Back button: pause", nullptr, nullptr, "The phone's Back button or gesture pauses the game and goes back in the menus"});
+        resetRow(r, h, category);
+        return r;
+    }
     switch (category) {
     case kCatVideo:
         // mixmodels (GitHub #49, user 2026-11-12): a third choice, Mixed: each kind of model from either set (its rows on
         // the Mixed Models page). Not on the Quest: both sets loaded at once is twice the models' memory (questui)
-        r.push_back({"Models", [&c]() { return std::string(c.models == 2 && !menuQuest ? "Mixed" : c.models == 1 ? "PC" : "Arcade"); },
-                     [&c, save]() { c.models = c.models == 0 ? 1 : c.models == 1 && !menuQuest ? 2 : 0; save(); },
+        r.push_back({"Models", [&c]() { return std::string(c.models == 2 && !menuQuest && !HOTD_TOUCH ? "Mixed" : c.models == 1 ? "PC" : "Arcade"); },
+                     [&c, save]() { c.models = c.models == 0 ? 1 : c.models == 1 && !menuQuest && !HOTD_TOUCH ? 2 : 0; save(); },
                      "The 3D models and world: the arcade's (Model 2) or the PC release's"});
-        r.back().clickBack = [&c, save]() { c.models = c.models == 0 ? (menuQuest ? 1 : 2) : c.models == 2 ? 1 : 0; save(); };
-        if (menuQuest)
+        r.back().clickBack = [&c, save]() { c.models = c.models == 0 ? (menuQuest || HOTD_TOUCH ? 1 : 2) : c.models == 2 ? 1 : 0; save(); };
+        if (menuQuest || HOTD_TOUCH)
             listed(r, {"Arcade", "PC"});
         else
             listed(r, {"Arcade", "PC", "Mixed"});
@@ -548,6 +594,14 @@ std::vector<Frontend::Extra> menuCategoryRows(int category, LaunchConfig& c, con
                     [&c, save, rates](int k) { c.frameRate = rates[k]; save(); });
         }
         r.back().off = [&c]() { return c.vrr ? std::string("The game's own rate while VRR is On") : std::string(); };   // (bugs4)
+        if (HOTD_TOUCH) {   // a phone: 60, or the screen's own rate (120 Hz)
+            r.pop_back();
+            r.push_back({"Frame Rate", [&c]() { return std::string(c.frameRate == 0 ? "Up to 120 FPS" : "60 FPS"); },
+                         [&c, save]() { c.frameRate = c.frameRate == 0 ? 60 : 0; save(); },
+                         "60 FPS saves battery and keeps the phone cool. Up to 120 FPS is smoother and uses more battery"});
+            indexed(r, {"60 FPS", "Up to 120 FPS"}, [&c]() { return c.frameRate == 0 ? 1 : 0; },
+                    [&c, save](int k) { c.frameRate = k == 1 ? 0 : 60; save(); });
+        }
         // optui (user 2026-10-26 "the menu lags"): the menus' own cap (the game follows Frame Rate)
         r.push_back({"Menu Frame Rate", [&c, h]() {
                          return c.menuFps > 0 ? std::to_string(c.menuFps) + " fps"
@@ -1064,8 +1118,9 @@ std::vector<Frontend::Extra> menuCategoryRows(int category, LaunchConfig& c, con
         r.push_back({"Chapter Retry", [&c]() { return onOff(c.chapterRetry); }, [&c, save]() { c.chapterRetry = !c.chapterRetry; save(); },
                      "Pause and game over: Retry Chapter starts the chapter again, scores and lives as it began. Offline arcade games"});
         listed(r, {"Off", "On"});
-        r.push_back({"Auto Reload", [&c]() { return onOff(c.autoReload); }, [&c, save]() { c.autoReload = !c.autoReload; save(); },
-                     "An empty gun reloads by itself (not in the originals): every player, 3P / 4P too; online the host's"});
+        if (!HOTD_TOUCH)
+            r.push_back({"Auto Reload", [&c]() { return onOff(c.autoReload); }, [&c, save]() { c.autoReload = !c.autoReload; save(); },
+                         "An empty gun reloads by itself (not in the originals): every player, 3P / 4P too; online the host's"});
         r.push_back({"Edge Reload", [&c]() { return onOff(c.edgeReload); }, [&c, save]() { c.edgeReload = !c.edgeReload; save(); },
                      "As The House of the Dead 2: moving the mouse crosshair onto the screen's edge reloads, no shot needed"});
         if (!menuQuest)   // (questui: the Quest's are on Controls)
@@ -1204,6 +1259,7 @@ std::vector<Frontend::Extra> menuCategoryRows(int category, LaunchConfig& c, con
         resetRow(r, h, category);   // (menufb: Reset to Defaults, asked first)
     if (category != kCatMods)
         questRows(r);   // (questui: the rows the Quest leaves out)
+        phoneRows(r);
     return r;
 }
 
@@ -1672,6 +1728,7 @@ std::vector<Frontend::Extra> menuAdvancedRows(LaunchConfig& c, const MenuHooks& 
                  "On (best): the game never waits on a part not ported yet; Off: the original's waits (it may stop there)"});
     resetRow(r, h, kResetAdvanced);
     questRows(r);   // (questui)
+    phoneRows(r);
     return r;
 }
 

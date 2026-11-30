@@ -78,7 +78,8 @@ ver="$(sed -n 's/.*project(hotd_m2 VERSION \([0-9.]*\).*/\1/p' "$root/CMakeLists
 IFS=. read -r a b c <<< "$ver"
 sed -e "s/@VERSION_CODE@/$((a * 10000 + b * 100 + c))/" -e "s/@VERSION_NAME@/$ver/" \
     "$root/android/phone/AndroidManifest.xml" > "$stage/AndroidManifest.xml"
-"$bt/aapt2" link -o "$out/base.apk" --manifest "$stage/AndroidManifest.xml" -I "$jar_android" \
+"$bt/aapt2" compile --dir "$root/android/phone/res" -o "$stage/res.zip"
+"$bt/aapt2" link -o "$out/base.apk" --manifest "$stage/AndroidManifest.xml" -I "$jar_android" "$stage/res.zip" \
     --min-sdk-version 28 --target-sdk-version 34
 (cd "$stage" && zip -q -r "$out/base.apk" classes.dex lib assets)
 "$bt/zipalign" -f -p 4 "$out/base.apk" "$out/aligned.apk"

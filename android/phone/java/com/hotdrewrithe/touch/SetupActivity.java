@@ -46,11 +46,18 @@ public class SetupActivity extends Activity {
         status.setTextSize(16);
         page.addView(status);
         arcadeButton = button(page, "1. Escolher o ROM do arcade (hotd.zip)", PICK_ARCADE);
-        pcButton = button(page, "2. Escolher o jogo de PC (.zip: pasta instalada ou CD .bin/.cue)", PICK_PC);
+        pcButton = button(page, "2. Escolher o jogo de 1998 (.zip: pasta instalada ou CD .bin/.cue)", PICK_PC);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
         setContentView(scroll);
+        FullScreen.apply(getWindow());
         refresh("");
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) FullScreen.apply(getWindow());
     }
 
     private Button button(LinearLayout page, String text, final int request) {
@@ -92,7 +99,7 @@ public class SetupActivity extends Activity {
     private void refresh(String message) {
         status.setText("O jogo precisa dos SEUS arquivos originais (nada vem no APK).\n\n"
             + "ROM do arcade (MAME \"hotd\", Revision A): " + (hasArcade() ? "OK" : "falta") + "\n"
-            + "Jogo de PC de 1998 (.zip da pasta instalada ou do CD .bin/.cue): " + (hasPc() ? "OK" : "falta")
+            + "Jogo de 1998 (.zip da pasta instalada ou do CD .bin/.cue): " + (hasPc() ? "OK" : "falta")
             + (message.isEmpty() ? "" : "\n\n" + message));
     }
 

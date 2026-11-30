@@ -111,6 +111,7 @@ set(HOTD_GAME_SOURCES
     src/game/keybinds_test.cpp
     src/game/bot.cpp
     src/game/typing.cpp
+    src/game/touch_hud.cpp
     src/game/typing_hud.cpp
     src/game/typing_packs.cpp
     src/game/scene_view.cpp

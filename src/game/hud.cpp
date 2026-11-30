@@ -1,4 +1,5 @@
 // The HUD (hud.h).
+#include "util/touch_ui.h"
 #include "game/hud.h"
 
 #include "assets/pc_loader.h"
@@ -2126,16 +2127,20 @@ void Hud::drawPause(int selection, int ww, int wh)
     const int items = int(L.size()) - 1;
     if (!pcSprites_.loaded() || lang::active()) {   // no PC sprites (or a language: its words): the lines as text
         std::vector<std::string> t = {L[0], ""};
-        for (int i = 0; i < items; ++i)
-            t.push_back(i == selection ? "> " + lang::tr(L[size_t(i) + 1]) + " <" : L[size_t(i) + 1]);
-        const int S = wh >= 720 && ww >= 1280 ? 3 : 2;
+        constexpr int apart = HOTD_TOUCH ? 2 : 1;   // (a phone: a blank line between the items, a finger apart)
+        for (int i = 0; i < items; ++i) {
+            if (i && apart > 1)
+                t.push_back("");
+            t.push_back(i == selection ? "> " + lang::tr(L[size_t(i) + 1]) + " <" : lang::tr(L[size_t(i) + 1]));
+        }
+        const int S = HOTD_TOUCH ? std::max(3, wh / 200) : wh >= 720 && ww >= 1280 ? 3 : 2;
         pause_.setText(t, S);
         pause_.drawAt(ww, wh, ww * 0.5f, wh * 0.5f);
         // (Overlay's 8 x 8 lines: 6 S padding, 11 S a line, centred on the window; in 640 x 480 units of its height)
         const float s = float(wh) / 480.0f, top = float(wh) * 0.5f - float(int(t.size()) * 11 - 3 + 12) * float(S) * 0.5f;
         for (int i = 0; i < items; ++i) {
-            const float y0 = top + float(6 + (i + 2) * 11) * float(S) - 1.5f * float(S);
-            pauseRects_.push_back({210.0f, y0 / s, 430.0f, (y0 + 11.0f * float(S)) / s});
+            const float y0 = top + float(6 + (i * apart + 2) * 11) * float(S) - (HOTD_TOUCH ? 7.0f : 1.5f) * float(S);
+            pauseRects_.push_back({210.0f, y0 / s, 430.0f, (y0 + (HOTD_TOUCH ? 22.0f : 11.0f) * float(S)) / s});
         }
         return;
     }
@@ -2162,9 +2167,11 @@ void Hud::drawPause(int selection, int ww, int wh)
         if (L[0] != "PAUSED")
             row(L[0], 196, 0xFE);   // (white 32)
         for (int i = 0; i < items; ++i) {
-            const int y = 0xF8 + 28 * i;
+            constexpr int step = HOTD_TOUCH ? 44 : 28;
+            const int y = 0xF8 + step * i;
             row(L[size_t(i) + 1], y, i == selection ? 0x23C : 0x19D);
-            pauseRects_.push_back({210.0f, float(y - 4), 430.0f, float(y + 24)});
+            pauseRects_.push_back({HOTD_TOUCH ? 180.0f : 210.0f, float(y - (HOTD_TOUCH ? 10 : 4)), HOTD_TOUCH ? 460.0f : 430.0f,
+                                   float(y - (HOTD_TOUCH ? 10 : 4) + step)});
             if (i == pauseGrey)   // (photomode: a greyed item: its row's letters at 45 %)
                 for (int yy = std::max(0, y - 4); yy < std::min(H, y + 26); ++yy)
                     for (int x = 0; x < W; ++x)

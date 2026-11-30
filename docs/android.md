@@ -14,3 +14,13 @@ or its CD image: .cue + .bin, or .iso).
 
 Pause: tap an item. Reload: Auto Reload (on by default) or a tap on the black bars, when the picture has them.
 Code: `src/util/touch_ui.h` (gesture rules, test `tests/touch_ui_test.cpp`), `touchPoll` and `HOTD_TOUCH` in `src/main.cpp`.
+
+## The phone version (installed as "HOTD")
+
+- Full screen (no system bars, beside the camera hole). Menus sized for a finger, one large Back button; options and
+  texts for a PC (mouse, keys, window, resolution, co-op with a second mouse) are left out or reworded.
+- Picture defaults: 60 FPS with Smooth Motion (or up to 120 FPS in Video), menus at 60, no live demo behind the menu.
+  Shadow Depth 24 (64 is MAME's curve, which turns every shade up to 64 black).
+- Auto Reload off (Controls): a pistol button above the bullets reloads.
+- The Typing of the Dead 0 has its own see-through keyboard (digits only while a word needs them); the words stay above it.
+- The app icon is this port's own drawing.

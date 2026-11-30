@@ -1,3 +1,4 @@
+#include <string>
 // The touch rules of util/touch_ui.h:  g++ -std=c++20 -Isrc tests/touch_ui_test.cpp -o t && ./t
 #include "util/touch_ui.h"
 #include <cstdio>
@@ -51,5 +52,31 @@ int main()
     int n = 0;
     while (s.next(false, o)) ++n;
     CHECK(n == int(Shots::kMost));
+    // the reload button: in its corner, above the player's bullets (row 38 of 48); a tap elsewhere is a shot
+    const auto b = hotd::touch::reloadButton(2340, 1080, false);
+    CHECK(b.hit(b.x, b.y) && !b.hit(1170, 540) && b.x < 400 && b.y + b.r < 1080.0f * 38 / 48);
+    CHECK(hotd::touch::reloadButton(2340, 1080, true).x > 2340 - 400);
+    // the typing keyboard: every character of the game's words, on screen, no key over another
+    for (const bool digits : {false, true}) {
+        const auto kb = hotd::touch::keyboard(2340, 1080, digits);
+        const std::string need = std::string("ABCDEFGHIJKLMNOPQRSTUVWXYZ '\",.:;!?") + (digits ? "0123456789$-" : "");
+        for (const char c : need) {
+            int found = 0;
+            for (const auto& k : kb.keys) found += k.ch == c;
+            CHECK(found == 1);
+        }
+        CHECK(kb.keys.size() == need.size());
+        for (size_t i = 0; i < kb.keys.size(); ++i) {
+            const auto& k = kb.keys[i];
+            CHECK(k.x >= 0 && k.x + k.w <= 2340 && k.y >= kb.top && k.y + k.h <= 1080);
+            CHECK(kb.at(k.x + k.w / 2, k.y + k.h / 2) == int(i));
+            for (size_t j = i + 1; j < kb.keys.size(); ++j) {
+                const auto& o = kb.keys[j];
+                CHECK(k.x + k.w <= o.x || o.x + o.w <= k.x || k.y + k.h <= o.y || o.y + o.h <= k.y);
+            }
+        }
+        CHECK(!kb.covers(kb.top - 1) && kb.at(1170, kb.top - 1) == -1);
+        CHECK(kb.top > 1080 * (digits ? 0.58f : 0.68f));   // the words keep most of the screen
+    }
     std::puts("touch_ui: all passed");
 }

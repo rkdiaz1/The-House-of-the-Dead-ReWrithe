@@ -130,6 +130,7 @@
 #include <cstring>
 #include "util/window_icon.h"
 #include "util/touch_ui.h"
+#include "game/touch_hud.h"
 #include "hotd_version.h"   // generated (CMakeLists.txt)
 #include "util/update_check.h"
 #include "util/game_exe.h"
@@ -1250,6 +1251,74 @@ static void vrFlatFrame(SDL_Window* window, const char* where)
 // cut-scene viewer, Photo Mode) the first finger is turned into mouse events. Without HOTD_TOUCH: SDL_PollEvent.
 #if HOTD_TOUCH
 static hotd::touch::UiGestures gTouchUi;
+// The Typing of the Dead 0's on-screen keyboard (set by the frame that draws it, window pixels) and the reload button
+static struct {
+    hotd::touch::Keyboard kb;
+    int pressed = -1;
+    uint64_t pressedAt = 0;
+    std::vector<int64_t> fingers;   // fingers that began on the keyboard: the keyboard's until they lift
+} gTouchKeys;
+static hotd::touch::Button gReloadButton;   // r 0: not shown
+static uint64_t gReloadPressedAt = 0;
+static int gReloadW = 0, gReloadH = 0;   // the window it was laid out in
+// a character as the keyboard sends it (totdEvent and the Practice take SDL's text events)
+static void touchType(SDL_Window* window, char ch)
+{
+    static char text[128][2];
+    if (ch <= 0)
+        return;
+    text[int(ch)][0] = ch;
+    SDL_Event t{};
+    t.type = SDL_EVENT_TEXT_INPUT;
+    t.text.windowID = SDL_GetWindowID(window);
+    t.text.text = text[int(ch)];
+    SDL_PushEvent(&t);
+}
+// the keyboard for this frame (on = false: none); its digit row only while a word on the screen has a digit
+static void touchKeyboardSet(const game::Typing* typing, int ww, int wh)   // null: none
+{
+    if (!typing) {
+        gTouchKeys.kb = {};
+        gTouchKeys.pressed = -1;
+        game::TypingHud::bottomLimit = 1.0f;
+        return;
+    }
+    bool digits = false;
+    for (const game::Typing::Label& l : typing->labels)
+        digits = digits || l.text.find_first_of("0123456789$-") != std::string::npos;
+    gTouchKeys.kb = hotd::touch::keyboard(float(ww), float(wh), digits);
+    game::TypingHud::bottomLimit = gTouchKeys.kb.top / float(std::max(wh, 1)) - 0.008f;
+}
+static void touchKeyboardDraw(int ww, int wh)
+{
+    if (SDL_GetTicks() > gTouchKeys.pressedAt + 130)
+        gTouchKeys.pressed = -1;
+    game::drawTouchKeyboard(gTouchKeys.kb, gTouchKeys.pressed, ww, wh);
+}
+// true: this finger event belongs to the keyboard (never a shot or a menu tap)
+static bool touchKeyboardTake(const SDL_Event& e, SDL_Window* window, float w, float h)
+{
+    const int64_t f = int64_t(e.tfinger.fingerID);
+    const auto held = std::find(gTouchKeys.fingers.begin(), gTouchKeys.fingers.end(), f);
+    if (e.type == SDL_EVENT_FINGER_DOWN) {
+        const float px = e.tfinger.x * w, py = e.tfinger.y * h;
+        if (!gTouchKeys.kb.covers(py))
+            return false;
+        gTouchKeys.fingers.push_back(f);
+        const int k = gTouchKeys.kb.at(px, py);
+        if (k >= 0) {
+            gTouchKeys.pressed = k;
+            gTouchKeys.pressedAt = SDL_GetTicks();
+            touchType(window, gTouchKeys.kb.keys[size_t(k)].ch);
+        }
+        return true;
+    }
+    if (held == gTouchKeys.fingers.end())
+        return false;
+    if (e.type != SDL_EVENT_FINGER_MOTION)
+        gTouchKeys.fingers.erase(held);
+    return true;
+}
 static bool touchScreenEvent(const SDL_Event& e)
 {
     return (e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_FINGER_MOTION || e.type == SDL_EVENT_FINGER_UP ||
@@ -1318,6 +1387,12 @@ static bool touchPoll(SDL_Event* e, SDL_Window* window, bool direct)
         }
         if (!touchScreenEvent(*e))
             return true;
+        {
+            int kw = 0, kh = 0;
+            SDL_GetWindowSizeInPixels(window, &kw, &kh);
+            if (touchKeyboardTake(*e, window, float(kw), float(kh)))
+                continue;
+        }
         if (direct && !gTouchUi.tracking(int64_t(e->tfinger.fingerID)))
             return true;
         int w = 0, h = 0;
@@ -9925,6 +10000,10 @@ int main(int argc, char* argv[])
         return true;
     };
     auto leaveGame = [&]() {
+#if HOTD_TOUCH
+        touchKeyboardSet(nullptr, 0, 0);
+        gReloadButton = {};
+#endif
         gPhoto.leave();    // (photomode: never carried into the menus or the next game)
         audio.silence();   // Esc to the main menu: the game's music and sounds end there (user, 2026-10-16)
         if (gVr && view) {   // questfb2: kept for the menus' hands in VR (freed when the next game starts)
@@ -12272,11 +12351,15 @@ int main(int argc, char* argv[])
                     fe.extrasTab = -1;
                     fe.extrasExit = [&]() { if (gTotdDrillEnd) gTotdDrillEnd(); };
                     fe.screenExtras();
-                    SDL_StartTextInput(window);
+                    if (!HOTD_TOUCH)   // (a phone: the game's own keyboard, drawn along the bottom)
+                        SDL_StartTextInput(window);
                 };
                 gTotdDrillEnd = [&]() {
                     if (!gTotdDrill) return;
                     gTotdDrill = false;
+#if HOTD_TOUCH
+                    touchKeyboardSet(nullptr, 0, 0);
+#endif
                     SDL_StopTextInput(window);
                     if (gTyping) {
                         gTyping->drillEnd();
@@ -14119,7 +14202,7 @@ int main(int argc, char* argv[])
                 SDL_Log("input: a second mouse (evdev): one crosshair per mouse");
             }
         }
-        if (const bool want = screen == Screen::Launcher && !menu.quiet; want != setupWin)
+        if (const bool want = !HOTD_TOUCH && screen == Screen::Launcher && !menu.quiet; want != setupWin)
             setupWindow(want);
         else if (setupWin)
             sizeSetup();   // (the page's height changed: the check's report, the online rows)
@@ -15723,7 +15806,13 @@ int main(int argc, char* argv[])
                 hud.drawPicture(feCanvas, fe.canvasPixelsW(), fe.canvasPixelsH(), ww, wh);
             if (gTotdDrill && gTyping) {   // totdpacks: Practice's words over the page
                 static game::TypingHud drillHud;
+#if HOTD_TOUCH
+                touchKeyboardSet(gTyping.get(), ww, wh);
+#endif
                 drillHud.drawDrill(*gTyping, ww, wh);
+#if HOTD_TOUCH
+                touchKeyboardDraw(ww, wh);
+#endif
             }
             // Native Wii Remote calibration mirrors hotd2-re's LightgunMenu: target and instructions are drawn over
             // the current Options page, so setup never needs to start a game.
@@ -16866,7 +16955,14 @@ int main(int argc, char* argv[])
         // must never also fire, reload or aim). F-keys, Enter, Escape without a lock, Alt / Ctrl chords go on as usual
         const bool totdKeys = gTotd && gTyping && !gNet && !feAttract && !gScene.active() && !paused && !pause.paused() &&
                               game::Typing::inPlay(rt);
-        if (gTotd && gTyping && !gNet && !feAttract && screen == Screen::Game && !SDL_TextInputActive(window))
+#if HOTD_TOUCH
+        {
+            int kw = 0, kh = 0;
+            SDL_GetWindowSizeInPixels(window, &kw, &kh);
+            touchKeyboardSet(totdKeys ? gTyping.get() : nullptr, kw, kh);
+        }
+#endif
+        if (!HOTD_TOUCH && gTotd && gTyping && !gNet && !feAttract && screen == Screen::Game && !SDL_TextInputActive(window))
             SDL_StartTextInput(window);
         while (touchPoll(&e, window, HOTD_TOUCH && !feAttract && !gScene.active() && !gPhoto.on)) {
             if (gVr && gVr->backend()->event(e))   // vr: the preview's head keys (docs/vr.md)
@@ -16929,6 +17025,10 @@ int main(int argc, char* argv[])
                         g.x = e.tfinger.x * float(lw), g.y = e.tfinger.y * float(lh);
                         g.pointer = true;
                     }
+                } else if (e.type == SDL_EVENT_FINGER_DOWN && !paused &&
+                           gReloadButton.hit(e.tfinger.x * float(gReloadW), e.tfinger.y * float(gReloadH))) {
+                    guns[playerOf(SDL_TOUCH_MOUSEID)].reload = true;
+                    gReloadPressedAt = SDL_GetTicks();
                 } else if (e.type == SDL_EVENT_FINGER_DOWN) {
                     skipMouse = true;   // held: the cut-scene's hold-to-skip
                     const float tx = e.tfinger.x * float(lw), ty = e.tfinger.y * float(lh);
@@ -16937,7 +17037,8 @@ int main(int argc, char* argv[])
                         pauseIn.pointerMoved = pauseIn.activate = touchPauseTap = true;
                     } else {
                         touchAimFinger = e.tfinger.fingerID;
-                        touchShots.tap(tx, ty);
+                        if (!totdKeys)   // (The Typing of the Dead 0: the typed words shoot)
+                            touchShots.tap(tx, ty);
                         // a tap while out of the game is the Start button too: continue / join (not while the name
                         // entry is up: its letters are shot)
                         const int p = playerOf(SDL_TOUCH_MOUSEID);
@@ -17450,7 +17551,7 @@ int main(int argc, char* argv[])
             pause.settings = launcher && feLoaded && !inputTest && !gScene.active() && !feAttract && !gVr && !gNet;
             // photomode: Photo Mode in the pause after Settings (local games; online greyed: "offline only"); not in VR,
             // the viewer, the attracts, nor the input test's PC pause cases (its own Photo Mode steps set photoPauseTest)
-            pause.photo = !gVr && !gScene.active() && !feAttract && (!inputTest || photoPauseTest);
+            pause.photo = !HOTD_TOUCH && !gVr && !gScene.active() && !feAttract && (!inputTest || photoPauseTest);   // (Photo Mode: keys / a pad)
             pause.photoGrey = gNet != nullptr;
             if (gScene.active() && pause.paused())
                 pause.reset();   // galfix4: never the game's pause in the cut-scene viewer (its keys never reach it)
@@ -18230,6 +18331,23 @@ int main(int argc, char* argv[])
                     py = py * float(wh) / float(std::max(lh, 1));
                 }, blend ? alpha : 1.0f);   // (totd6: the boxes blended as the picture)
             }
+#if HOTD_TOUCH
+            {   // the phone's controls: the typing keyboard, or the reload button while Auto Reload is off
+                touchKeyboardDraw(ww, wh);
+                gReloadButton = {};
+                const bool playing = !gNet && !gTotd && !feAttract && !paused && !pause.paused() && !gScene.active() &&
+                                     !gPhoto.on && !trailerNow && game::Typing::inPlay(rt);
+                if (playing && !cfg.autoReload) {
+                    const int p = playerOf(SDL_TOUCH_MOUSEID);
+                    const int seat = rt.soloSeat == 1 && p < 2 ? 1 - p : p;
+                    if (rt.mem.at<port::a::Player>(rt.player_rec(seat)).state == 5) {
+                        gReloadButton = hotd::touch::reloadButton(float(ww), float(wh), (seat & 1) != 0);
+                        gReloadW = ww, gReloadH = wh;
+                        game::drawReloadButton(gReloadButton, SDL_GetTicks() < gReloadPressedAt + 150, ww, wh);
+                    }
+                }
+            }
+#endif
             if (gTrailerNote && SDL_GetTicks() < gTrailerNote + 1000) {
                 static Overlay trailerTag;
                 static bool trailerInit = false;

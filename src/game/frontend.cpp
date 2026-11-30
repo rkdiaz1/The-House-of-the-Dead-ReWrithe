@@ -1,6 +1,7 @@
 // The PC port's front end (frontend.h). Ported from THOTD.EXE (Watcom register calls: eax, edx, ebx, ecx, then the
 // stack; the Ghidra C in private\decomp\pc\thotd.c mixes those up, so the arguments here follow tools/x86dis.py).
 // UNVERIFIED (teaser): compared by eye with a PC harness capture of the main menu only.
+#include "util/touch_ui.h"
 #include "game/frontend.h"
 #include "game/pad_prompts.h"
 #include "game/pcmode_scores.h"
@@ -888,7 +889,7 @@ std::vector<Frontend::MainItem> Frontend::mainMenuItems()
         items.push_back({-1, "Chapter Select", "Start at any chapter", [this]() { screenChapters(); }});
         // (fix140a, user 2026-11-10: VR is single player only: no 2 / 4 players, no online; greyed as TotD 0)
         // (questui, user 2026-11-10: on the standalone Quest left out, not greyed: menu_pages.h menuQuest)
-        if (!menuQuest)
+        if (!menuQuest && !HOTD_TOUCH)
             items.push_back({-1, "Co-op", coopNoVr ? "Not available in VR" : "2 players, 4 players or online",
                              onCoop && !coopNoVr ? std::function<void()>([this]() { const auto f = onCoop; f(); }) : nullptr});
         items.push_back({-1, "Back", "Back to the main menu (Escape)", group(kGroupTop)});
@@ -985,7 +986,7 @@ std::vector<Frontend::MainItem> Frontend::mainMenuItems()
         items.push_back({0x43, "", "The top 10 tables", mainMenuEnabled[3] ? std::function<void()>([this]() { screenRanking(); }) : nullptr});
         items.push_back({-1, "Back", "Back to the main menu (Escape)", group(kGroupTop)});
     } else {
-        items.push_back({-1, "Story Mode", "Arcade, PC Mode, Chapter Select, Co-op", group(kGroupStory)});
+        items.push_back({-1, "Story Mode", HOTD_TOUCH ? "Arcade, PC Mode, Chapter Select" : "Arcade, PC Mode, Chapter Select, Co-op", group(kGroupStory)});
         items.push_back({-1, "More Modes", "Survival, Horde, Boss Mode and more", group(kGroupMore)});
         items.push_back({-1, "Extras", "Gallery, Jukebox, High Scores", group(kGroupExtras)});
         items.push_back({6, "", "Difficulty, lives, volumes and all settings",
@@ -1179,7 +1180,7 @@ void Frontend::screenQuit()
 // ---- screen 22 (ours, playerpick): the players' quick choice before a local game (frontend.h askPlayers) ----
 void Frontend::askPlayers(const std::string& mode, std::function<void()> go, std::function<void()> back)
 {
-    if (!playersAsk || !playersAsk() || !playersGet || !playersSet) {   // (online, or no host hooks: as before)
+    if (HOTD_TOUCH || !playersAsk || !playersAsk() || !playersGet || !playersSet) {   // (a phone: one player)   // (online, or no host hooks: as before)
         if (go) go();
         return;
     }

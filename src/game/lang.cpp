@@ -1,5 +1,6 @@
 // lang: the language files and the text lookup (lang.h)
 #include "game/lang.h"
+#include "util/touch_ui.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -10,6 +11,9 @@
 #include <mutex>
 #include <sstream>
 #include <unordered_map>
+#ifdef __ANDROID__
+#include <SDL3/SDL.h>
+#endif
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -427,7 +431,7 @@ bool set(const std::string& codeIn, std::string* err)
 
 const std::string& code() { return st().code; }
 bool active() { return st().active; }
-bool on() { return st().active || st().recording; }
+bool on() { return HOTD_TOUCH || st().active || st().recording; }   // (a phone: its own wording, in English too)
 uint64_t gen() { return st().gen; }
 
 bool reload(std::string* err)
@@ -436,7 +440,45 @@ bool reload(std::string* err)
     return set(c, err);
 }
 
+#if HOTD_TOUCH
+namespace {
+struct PhoneWords {
+    const char *game, *en, *pt;
+};
+const PhoneWords kPhoneWords[] = {
+#include "game/phone_words.inc"
+};
+// what is left of a text for a mouse and keyboard, English or Portuguese: the "Key: X" notes dropped, clicks are taps
+std::string phoneTidy(std::string s)
+{
+    for (const char* note : {". Key: ", ". Keys: ", ". Tecla: ", ". Teclas: ", " Key in play: ", " Tecla no jogo: "})
+        if (const size_t at = s.find(note); at != std::string::npos)
+            s.erase(at);
+    for (const char* note : {" (Escape)", " (Esc)", " Click < or > (or Left / Right)", " Click < or >"})
+        if (const size_t at = s.find(note); at != std::string::npos)
+            s.erase(at, std::char_traits<char>::length(note));
+    static const char* const kSwap[][2] = {{"Click", "Tap"}, {"click", "tap"}, {"Clique", "Toque"}, {"clique", "toque"}};
+    for (const auto& w : kSwap)
+        for (size_t at = 0; (at = s.find(w[0], at)) != std::string::npos; at += std::char_traits<char>::length(w[1]))
+            s.replace(at, std::char_traits<char>::length(w[0]), w[1]);
+    return s;
+}
+} // namespace
+static std::string trFile(const std::string& english);
 std::string tr(const std::string& english)
+{
+    const std::string& c = st().code;
+    const bool pt = c.rfind("pt", 0) == 0, en = !st().active;
+    if (pt || en)
+        for (const PhoneWords& w : kPhoneWords)
+            if (english == w.game)
+                return pt ? w.pt : w.en;
+    return phoneTidy(trFile(english));
+}
+static std::string trFile(const std::string& english)
+#else
+std::string tr(const std::string& english)
+#endif
 {
     State& s = st();
     if (!s.active && !s.recording)
@@ -779,6 +821,16 @@ std::string autoPick()
         std::string n;
         for (const wchar_t* c = name; *c; ++c) n += char(*c < 128 ? *c : '?');
         cands.push_back(n);
+    }
+#endif
+#ifdef __ANDROID__
+    {
+        int count = 0;
+        SDL_Locale** locales = SDL_GetPreferredLocales(&count);
+        if (locales && count > 0 && locales[0]->language)
+            cands.push_back(std::string(locales[0]->language) +
+                            (locales[0]->country ? std::string("-") + locales[0]->country : std::string()));
+        SDL_free(locales);
     }
 #endif
     if (const char* l = std::getenv("LANG")) {

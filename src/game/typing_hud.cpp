@@ -384,7 +384,9 @@ void TypingHud::drawDrill(const Typing& t, int ww, int wh)
     }
     for (size_t k = t.labels.size(); k-- > 0;) {   // (the locked one first in the list: drawn last, on top)
         const Typing::Label& l = t.labels[k];
-        slot(k)->ov.drawAnchored(ww, wh, float(ww) * 0.5f + l.x * s, float(wh) * 0.5f - l.y * s, 0.5f, 0.5f);
+        const float half = float(slot(k)->h) * 0.5f;
+        slot(k)->ov.drawAnchored(ww, wh, float(ww) * 0.5f + l.x * s,
+                                 std::min(float(wh) * 0.5f - l.y * s, float(wh) * bottomLimit - half), 0.5f, 0.5f);
     }
     if (!drillReady_) {
         std::string err;
@@ -464,7 +466,7 @@ void TypingHud::draw(const Runtime& rt, const Typing& t, int ww, int wh,
             py -= float(s->h) * 0.5f + float(wh) * 0.02f;
         const float mx = l.kind == 2 ? float(ww) * 0.22f : float(s->w) * 0.5f + 4.0f, my = l.kind == 2 ? float(wh) * 0.12f : float(s->h) * 0.5f + 4.0f;
         px = std::clamp(px, mx, float(ww) - mx);
-        py = std::clamp(py, my, float(wh) - my);
+        py = std::clamp(py, my, std::max(my, float(wh) * std::min(1.0f, bottomLimit) - my));
         Place p{px, py, float(s->w), float(s->h)};
         for (int pass = 0; pass < 6 && k > 0; ++pass) {
             bool moved = false;
@@ -473,7 +475,7 @@ void TypingHud::draw(const Runtime& rt, const Typing& t, int ww, int wh,
                 const float ox = (p.w + q.w) * 0.5f - std::abs(p.x - q.x), oy = (p.h + q.h) * 0.5f - std::abs(p.y - q.y);
                 if (ox <= 0 || oy <= 0) continue;
                 const float up = q.y - (p.h + q.h) * 0.5f - 2.0f, down = q.y + (p.h + q.h) * 0.5f + 2.0f;
-                const bool upOk = up >= p.h * 0.5f, downOk = down <= float(wh) - p.h * 0.5f;
+                const bool upOk = up >= p.h * 0.5f, downOk = down <= float(wh) * bottomLimit - p.h * 0.5f;
                 p.y = (upOk && (!downOk || std::abs(up - p.y) <= std::abs(down - p.y))) ? up : downOk ? down : p.y;
                 if (!upOk && !downOk)   // (no room above or below: beside it)
                     p.x = p.x < q.x ? q.x - (p.w + q.w) * 0.5f - 2.0f : q.x + (p.w + q.w) * 0.5f + 2.0f;
@@ -492,7 +494,7 @@ void TypingHud::draw(const Runtime& rt, const Typing& t, int ww, int wh,
             toWindow(248.0f, 0.0f, rx, ry);
             const float left = std::clamp(std::min(lx, rx), 0.0f, float(ww)), right = std::clamp(std::max(lx, rx), 0.0f, float(ww));
             const float edge = std::max(4.0f, float(wh) * 0.015f);
-            const float top = float(wh) * 0.09f, bottom = float(wh) * 0.90f;   // (PERFECT nn above; the lives below)
+            const float top = float(wh) * 0.09f, bottom = float(wh) * std::min(0.90f, bottomLimit);   // (PERFECT nn above; the lives below)
             const bool outside = p.x - p.w * 0.5f < left || p.x + p.w * 0.5f > right || p.y - p.h * 0.5f < 0 || p.y + p.h * 0.5f > float(wh);
             const float x0 = left + edge + p.w * 0.5f, x1 = right - edge - p.w * 0.5f;
             const float y0 = top + p.h * 0.5f, y1 = bottom - p.h * 0.5f;
@@ -571,12 +573,12 @@ void TypingHud::draw(const Runtime& rt, const Typing& t, int ww, int wh,
         if (p.boss) {   // (totd5: where the sentence was, on the weak point)
             toWindow(p.x, p.y, px, py);
             px = std::clamp(px, float(ww) * 0.22f, float(ww) * 0.78f);
-            py = std::clamp(py + float(16 * scale), float(wh) * 0.12f, float(wh) * 0.9f);
+            py = std::clamp(py + float(16 * scale), float(wh) * 0.12f, float(wh) * std::min(0.9f, bottomLimit));
         } else {
             toWindow(p.x, p.y + 10.0f, px, py);   // (totd4: where the box was, as TotD's RANK)
             py -= age * 0.25f * float(scale);
             px = std::clamp(px, 40.0f, float(ww) - 40.0f);
-            py = std::clamp(py, 30.0f, float(wh) - 8.0f);
+            py = std::clamp(py, 30.0f, float(wh) * bottomLimit - 8.0f);
         }
         // qa1 (the user's play: two "RANK" pop-ups on top of each other and on the boxes near them): each pop-up
         // pushed off the boxes and the pop-ups placed before it, as the boxes are (up first: it rises; else down)
@@ -585,7 +587,7 @@ void TypingHud::draw(const Runtime& rt, const Typing& t, int ww, int wh,
         // the kill: where it is, or just above / below / left / right of any box or pop-up it would touch, inside the
         // window and touching nothing (none free: where it is)
         auto clear = [&](const Place& c) {
-            if (c.x < c.w * 0.5f || c.x > float(ww) - c.w * 0.5f || c.y < c.h * 0.5f || c.y > float(wh) - c.h * 0.5f)
+            if (c.x < c.w * 0.5f || c.x > float(ww) - c.w * 0.5f || c.y < c.h * 0.5f || c.y > float(wh) * bottomLimit - c.h * 0.5f)
                 return false;
             for (const Place& o : places)
                 if ((c.w + o.w) * 0.5f - std::abs(c.x - o.x) > 0 && (c.h + o.h) * 0.5f - std::abs(c.y - o.y) > 0)

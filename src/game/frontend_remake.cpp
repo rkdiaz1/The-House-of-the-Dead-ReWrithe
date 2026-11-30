@@ -9,6 +9,7 @@
 // (mainMenuItems, optionsRows, extras): one model, two layouts.
 //
 // Units: a Remake screen is 480 units high and cw_ wide (setViewAspect); the picture has ps_ (2 .. 3, setOutputHeight) pixels a unit.
+#include "util/touch_ui.h"
 #include "game/frontend.h"
 #include "game/cosmods.h"
 #include "game/keybinds.h"
@@ -166,6 +167,10 @@ std::string upperPc(std::string s)
 constexpr uint32_t kInk = 0xA81410;       // the strips' red letters
 constexpr uint32_t kInkLit = 0xE0261C;    // ... on the strip under the hand / the focus
 constexpr uint32_t kInkGrey = 0x5E5650;   // ... on a grey (not available) strip
+// a phone: rows, buttons and text sized for a finger (the screen is 480 units high: a row of 38 is about 5.5 mm on a
+// 6.2 inch phone held sideways)
+constexpr bool kPhone = HOTD_TOUCH != 0;
+constexpr float kRowTextH = kPhone ? 19.0f : 15.0f;
 constexpr uint32_t kRowText = 0xC4BDB5;   // the settings' labels / values
 constexpr uint32_t kRowLit = 0xFFF2E6;
 constexpr uint32_t kRowOff = 0x6A625C;
@@ -300,17 +305,17 @@ void Frontend::remakeMainMenu()
     while (mainCount < items.size() && !items[mainCount].debug)
         ++mainCount;
     // (menu141, GitHub #89: the panel as tall as its items need, 304 at most: the top's five left no empty paper under Quit)
-    const int pw = 290, ph = std::min(304, 52 + 32 * std::max(1, n)), px = (cw_ - pw) / 2, py = 150;
+    const int pw = kPhone ? 340 : 290, ph = std::min(kPhone ? 312 : 304, 52 + (kPhone ? 42 : 32) * std::max(1, n)), px = (cw_ - pw) / 2, py = 150;
     rPanel_[0] = px, rPanel_[1] = py, rPanel_[2] = pw, rPanel_[3] = ph;
     const int top = py + 30, bottom = py + ph - 22;
-    const int step = std::min(32, (bottom - top) / std::max(1, n));
-    const int sh = std::min(26, step - 4);
+    const int step = std::min(kPhone ? 42 : 32, (bottom - top) / std::max(1, n));
+    const int sh = std::min(kPhone ? 37 : 26, step - 4);
     // polish (user 2026-11-03: "Survival Arena: Chapter 1: The Courtyard" ran past its strip): the strips as wide as the
     // longest label needs, up to the panel's inside (drawRStrip then makes a label still too long smaller)
-    int sw = 212;
+    int sw = kPhone ? 270 : 212;
     for (const MainItem& it : items)
         if (!it.heading)
-            sw = std::max(sw, int(std::ceil(rTextWidth(it.name(), std::min(15.0f, float(sh) * 0.6f)))) + 34);
+            sw = std::max(sw, int(std::ceil(rTextWidth(it.name(), std::min(kPhone ? 20.0f : 15.0f, float(sh) * 0.6f)))) + 34);
     sw = std::min(sw, pw - 24);
     const std::string groupName = !items.empty() && items[0].heading ? items[0].name() : std::string();
     for (int k = 0; k < n; ++k) {
@@ -553,7 +558,7 @@ void Frontend::remakeSettings(const std::string& title, std::vector<Extra>* rows
     constexpr int kPrvRows = 4;
     const bool pagePreview = anyPreview;
     anyPreview = anyPreview && rPrvFocus_;   // (v1.3.1: the strip only while such a row has the focus)
-    const int rowTop = py + 12, rowH = 26, fullRows = narrow ? 11 : 12, maxRows = fullRows - (anyPreview ? kPrvRows : 0);
+    const int rowTop = py + 12, rowH = kPhone ? 38 : 26, fullRows = kPhone ? 8 : narrow ? 11 : 12, maxRows = fullRows - (anyPreview ? kPrvRows : 0);
     const int n = int(rows->size());
     remakeScroll_ = std::clamp(remakeScroll_, 0, std::max(0, n - maxRows));
     const int shown = std::min(n - remakeScroll_, maxRows);
@@ -596,7 +601,7 @@ void Frontend::remakeSettings(const std::string& title, std::vector<Extra>* rows
             rPreviewRows_ = rows;
         }
         if (e.swatch && on) {   // menufb: the colour square left of the value
-            const int vw = int(std::ceil(rTextWidth(w->value, 15.0f)));
+            const int vw = int(std::ceil(rTextWidth(w->value, kRowTextH)));
             int sx = px + pw - 22 - 6 - 18 - vw - 12 - 30;
             if (lang::rtl())
                 sx = 2 * (px + 22) + (pw - 44) - sx - 30;
@@ -611,7 +616,7 @@ void Frontend::remakeSettings(const std::string& title, std::vector<Extra>* rows
         }
         // menufb: a value bar (the volumes, the blood colour's red / green / blue) left of the value
         if (e.barGet && on && !dd) {
-            const int vw = int(std::ceil(std::max(rTextWidth(w->value, 15.0f), rTextWidth("100%", 15.0f)))), bw2 = std::min(170, pw / 4);
+            const int vw = int(std::ceil(std::max(rTextWidth(w->value, kRowTextH), rTextWidth("100%", kRowTextH)))), bw2 = std::min(170, pw / 4);
             int bx = px + pw - 22 - 6 - 18 - vw - 16 - bw2;
             if (lang::rtl())
                 bx = 2 * (px + 22) + (pw - 44) - bx - bw2;
@@ -752,10 +757,10 @@ void Frontend::remakeSettings(const std::string& title, std::vector<Extra>* rows
         // optui: a crosshair row's values drawn as their icons (taller items); a long list shows up to 10 (7 with icons)
         // values and scrolls (Up / Down past its ends, the wheel, its arrows), its first one ddScroll_
         const bool icons = bool(e.art);
-        const int itemH = icons ? 28 : 20, m = 5, nItems = int(ch.size());
+        const int itemH = kPhone ? 34 : icons ? 28 : 20, m = 5, nItems = int(ch.size());
         float tw = 0;
         for (const std::string& c : ch)
-            tw = std::max(tw, rTextWidth(c, 13.0f));
+            tw = std::max(tw, rTextWidth(c, kPhone ? 17.0f : 13.0f));
         const int rx = px + 22, ry = rowTop + r * rowH, rw = pw - 44;
         const int lw0 = std::max(150, int(std::ceil(tw)) + 46 + (icons ? 30 : 0));
         // (smallfix2 user 2026-11-09: the list stayed over the tab bar: kept inside the page's panel, the rows' area)
@@ -925,6 +930,25 @@ void Frontend::remakePrompts(Widget* root, bool tabsKeys, std::function<void()> 
     // (the main menu: Escape is its last item's, Quit / Back; the pages: this prompt is Escape's widget)
     ps.push_back({top ? "Quit" : "Back", "Esc", "B", back, screen_ == 1 || screen_ == 21 ? 0 : 1});
     ps.push_back({"Accept", "Enter", "A", nullptr, 0});
+    if (kPhone) {
+        const P b = ps[ps.size() - 2];
+        const int bw = std::max(104, int(std::ceil(rTextWidth(b.label, 19.0f))) + 40), bh = 40;
+        Widget* w = widgetNew();
+        addChild(root, w);
+        setRect(w, lang::rtl() ? 10 : cw_ - 10 - bw, kHeight - 12 - bh, bw, bh);
+        w->text = b.label;
+        w->value = "|";
+        w->seed = 905;
+        w->draw = &Frontend::drawRPrompt;
+        w->flags |= 0x100;
+        w->tag = b.tag;
+        if (b.act)
+            setHandlers(w, [this, a = b.act](Widget&) {
+                walking_ = false;
+                a();
+            }, &Frontend::hitRect);
+        return;
+    }
     const int n = int(ps.size());
     // a tidy column at the bottom right (the margin kPromptMargin, kPromptStep a row; the labels right-aligned a gap
     // left of the key caps); a column that would run into a settings panel (narrow screens): one row along the bottom
@@ -2536,7 +2560,7 @@ void Frontend::drawRStrip(Widget& w)
     }
     rPaper(float(x + sx - gx), float(y - gy), float(ww + 2 * gx), float(hh + 2 * gy), w.seed, tilt,
            lit || chosen ? 0 : w.user == 1 ? 2 : 1);
-    float th = big ? std::min(26.0f, float(hh) * 0.62f) : std::min(15.0f, float(hh) * 0.6f);
+    float th = big ? std::min(26.0f, float(hh) * 0.62f) : std::min(kPhone ? 20.0f : 15.0f, float(hh) * 0.6f);
     // polish (user 2026-11-03: the More Modes labels ran past their strips): a label too long for the paper (inside its
     // torn edges) smaller; a tag (none at present) a small red line under it
     const float room = float(ww) - 30.0f;
@@ -2596,7 +2620,7 @@ void Frontend::drawRRow(Widget& w)
             for (int px = int(float(rtl ? x + ww + 5 : x - 8) * S); px < int(float(rtl ? x + ww + 8 : x - 5) * S); ++px)
                 rBlend(px, py, tint(0xD0180E), 0.95f);
     }
-    const float th = 15.0f, ty = float(y) + (float(hh) - th) / 2;   // (blood2: was 11)
+    const float th = kRowTextH, ty = float(y) + (float(hh) - th) / 2;   // (blood2: was 11)
     const uint32_t col = grey ? kRowOff : lit ? kRowLit : kRowText;
     const int fx = grey ? kTxShadow : kTxOutline | kTxShadow;
     rText(w.text, mx(float(x + 6)), ty, th, col, al(0), 0.06f, w.seed + 1, fx);
@@ -2609,7 +2633,7 @@ void Frontend::drawRRow(Widget& w)
     if (v.empty())
         return;
     if (v == "On" || v == "Off") {   // a switch: the handprint
-        rHand(mx(right - 9), float(y + hh / 2), 18.0f, v == "On");
+        rHand(mx(right - 9), float(y + hh / 2), kPhone ? 24.0f : 18.0f, v == "On");
         return;
     }
     const bool open = v.size() > 1 && v.back() == '>';   // a sub-page ("Open >"): a right-pointing mark
@@ -2644,6 +2668,12 @@ void Frontend::drawRPrompt(Widget& w)
     int x, y, ww, hh;
     absRect(w, x, y, ww, hh);
     const bool lit = (w.flags & 0x40000) != 0;
+    if (kPhone) {   // the Back button: the menu's paper strip
+        rPaper(float(x), float(y), float(ww), float(hh), w.seed, 0.0f, lit ? 0 : 1);
+        rText(w.text, float(x + ww / 2), float(y) + (float(hh) - 19.0f) / 2 + 1, 19.0f, paperInk(lit ? kInkLit : kInk), 1,
+              0.1f, w.seed, kTxOutline | kTxShadow);
+        return;
+    }
     const size_t bar = w.value.find('|');
     const std::string key = padPrompts_ ? padKey(w.value.substr(bar + 1)) : w.value.substr(0, bar);
     // a column at the widget's right: the key caps all one size (keys a rounded box, a pad's buttons a ring) centred
@@ -2730,7 +2760,7 @@ void Frontend::drawRDropItem(Widget& w)
             for (int px = int(float(x) * S); px < int(float(x + 3) * S); ++px)
                 rBlend(px, py, tint(0xD0180E), 0.95f);
     }
-    const float th = 13.0f, ty = float(y) + (float(hh) - th) / 2;
+    const float th = kPhone ? 17.0f : 13.0f, ty = float(y) + (float(hh) - th) / 2;
     if (cur) {   // (the current value: a small diamond)
         const float cx = float(x + 13), cy = float(y + hh / 2), r = 3.2f;
         for (int py = int((cy - r) * S); py <= int((cy + r) * S); ++py)

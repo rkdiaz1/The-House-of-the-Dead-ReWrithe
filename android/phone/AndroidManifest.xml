@@ -13,7 +13,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:label="HOTD ReWrithe"
+        android:label="HOTD"
+        android:icon="@mipmap/ic_launcher"
+        android:appCategory="game"
         android:allowBackup="false"
         android:hasCode="true"
         android:extractNativeLibs="true"

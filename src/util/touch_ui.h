@@ -135,4 +135,71 @@ private:
     std::deque<Shot> queue_;
 };
 
+// Play's reload button (shown while Auto Reload is off): a round button above the player's rounds, which the arcade
+// draws from row 38 of 48 in the bottom corner (player 1 left, player 2 right). Window pixels.
+struct Button {
+    float x = 0, y = 0, r = 0;   // centre and radius
+    bool hit(float px, float py) const
+    {
+        const float dx = px - x, dy = py - y, reach = r * 1.2f;   // (a thumb is not exact)
+        return r > 0 && dx * dx + dy * dy <= reach * reach;
+    }
+};
+inline Button reloadButton(float ww, float wh, bool rightSide)
+{
+    const float r = wh * 0.085f, in = wh * 0.135f;
+    return {rightSide ? ww - in : in, wh * 0.62f, r};
+}
+
+// The Typing of the Dead 0's own keyboard: only the keys its words use, along the bottom of the screen. A row of
+// digits is added only while a word on the screen needs one (the letters never move: the rows hang from the bottom).
+struct Key {
+    char ch = 0;
+    float x = 0, y = 0, w = 0, h = 0;
+};
+struct Keyboard {
+    std::vector<Key> keys;
+    float top = 0;   // a finger below this line is the keyboard's, never a shot
+    bool covers(float py) const { return !keys.empty() && py >= top; }
+    // the key under the finger; between keys or just outside a row: the nearest one in that row (0: no keyboard there)
+    int at(float px, float py) const
+    {
+        if (!covers(py))
+            return -1;
+        int best = -1;
+        float bestD = 0;
+        for (size_t i = 0; i < keys.size(); ++i) {
+            const Key& k = keys[i];
+            const float dx = std::fmax(std::fmax(k.x - px, px - (k.x + k.w)), 0.0f);
+            const float dy = std::fmax(std::fmax(k.y - py, py - (k.y + k.h)), 0.0f);
+            const float d = dx * dx + dy * dy * 4.0f;   // (the row counts more than the column)
+            if (best < 0 || d < bestD)
+                best = int(i), bestD = d;
+        }
+        return best >= 0 && bestD <= keys[size_t(best)].h * keys[size_t(best)].h ? best : -1;
+    }
+};
+inline Keyboard keyboard(float ww, float wh, bool digits)
+{
+    static const char* const kRows[] = {"1234567890$-", "QWERTYUIOP'\"", "ASDFGHJKL:;", "ZXCVBNM ,.!?"};
+    constexpr float kSpace = 3.0f, kUnits = 14.0f;   // the widest row, in key widths
+    Keyboard kb;
+    const float unit = ww * 0.92f / kUnits, rowH = wh * 0.095f, bottom = wh * 0.985f;
+    const int first = digits ? 0 : 1;
+    kb.top = bottom - rowH * float(4 - first);
+    for (int row = first; row < 4; ++row) {
+        float units = 0;
+        for (const char* c = kRows[row]; *c; ++c)
+            units += *c == ' ' ? kSpace : 1.0f;
+        float x = (ww - units * unit) * 0.5f;
+        const float y = kb.top + rowH * float(row - first), gap = unit * 0.05f;
+        for (const char* c = kRows[row]; *c; ++c) {
+            const float w = (*c == ' ' ? kSpace : 1.0f) * unit;
+            kb.keys.push_back({*c, x + gap, y + gap, w - 2 * gap, rowH - 2 * gap});
+            x += w;
+        }
+    }
+    return kb;
+}
+
 } // namespace hotd::touch

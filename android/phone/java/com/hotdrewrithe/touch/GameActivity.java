@@ -22,5 +22,12 @@ public class GameActivity extends SDLActivity {
         }
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        FullScreen.apply(getWindow());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) FullScreen.apply(getWindow());   // (the bars come back after dialogs and app switches)
     }
 }

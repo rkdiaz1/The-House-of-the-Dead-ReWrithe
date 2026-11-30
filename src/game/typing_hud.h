@@ -30,6 +30,8 @@ public:
     static std::vector<uint8_t> labelImage(const Typing::Label& l, int scale, int& w, int& h);
     // totd7: the boxes' one-pixel drop shadow (typing.ini box_shadow, HOTD_TOTD_SHADOW=1; off by default)
     static inline bool shadow = false;
+    // nothing of the words goes below this share of the window's height (a phone: the keyboard is there)
+    static inline float bottomLimit = 1.0f;
     // totdex (user 2026-11-09, after Tenome's Typing of the Dead EX): a live "WPM nn  ACCURACY nn%" line under PERFECT
     // (Gameplay > Typing of the Dead 0 > Live WPM / Accuracy; off by default): the game so far
     static inline bool liveLine = false;

@@ -162,6 +162,15 @@ std::vector<std::string> missingFilesLines(const GameFiles& f)
     std::string shown = ext;   // (/storage/emulated/0/Android/... -> Android/...: the PC's "Internal shared storage")
     if (const size_t a = shown.find("/Android/"); a != std::string::npos) shown = shown.substr(a + 1);
     std::vector<std::string> l;
+#if !defined(HOTD_OPENXR)   // a phone / tablet: SetupActivity imports the files
+    l.push_back("The House of the Dead: ReWrithe: game files missing.");
+    l.push_back("");
+    l.push_back(std::string("Arcade ROMs (hotd.zip): ") + (f.arcade.empty() ? "MISSING" : "found"));
+    l.push_back(std::string("1998 PC game files (THOTD.EXE): ") + (f.pc.empty() ? "MISSING" : "found"));
+    l.push_back("");
+    l.push_back("Close the game and open it again to import them.");
+    return l;
+#endif
     l.push_back("The House of the Dead: ReWrithe needs your own game files.");
     l.push_back("");
     l.push_back(std::string("Arcade ROMs (hotd.zip): ") + (f.arcade.empty() ? "MISSING" : "found"));
@@ -214,7 +223,11 @@ std::vector<std::string> startArgs(int argc, char** argv)
         }
         if (in.is_open()) SDL_Log("quest: args.txt read (%zu options now)", a.size());
     }
+#if defined(HOTD_OPENXR)
     if (!has("--vr") && !noVr) a.insert(a.end(), {"--vr", "openxr"});
+#else
+    (void)noVr;
+#endif
     const GameFiles f = findGameFiles();
     if (!has("--arcade") && !f.arcade.empty()) a.insert(a.end(), {"--arcade", f.arcade});
     if (!has("--pc") && !f.pc.empty()) a.insert(a.end(), {"--pc", f.pc});

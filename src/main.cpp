@@ -129,6 +129,7 @@
 #include "util/win_shell.h"
 #include <cstring>
 #include "util/window_icon.h"
+#include "util/touch_ui.h"
 #include "hotd_version.h"   // generated (CMakeLists.txt)
 #include "util/update_check.h"
 #include "util/game_exe.h"
@@ -1244,6 +1245,99 @@ static void vrFlatFrame(SDL_Window* window, const char* where)
     }
     vrSwap(window);
 }
+// Android touch (util/touch_ui.h). touchPoll: SDL_PollEvent for the window's loops. direct = in play: the finger events
+// come back as they are (each one a shot, handled by the game loop). Otherwise (menus, setup, end screen, attract,
+// cut-scene viewer, Photo Mode) the first finger is turned into mouse events. Without HOTD_TOUCH: SDL_PollEvent.
+#if HOTD_TOUCH
+static hotd::touch::UiGestures gTouchUi;
+static bool touchScreenEvent(const SDL_Event& e)
+{
+    return (e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_FINGER_MOTION || e.type == SDL_EVENT_FINGER_UP ||
+            e.type == SDL_EVENT_FINGER_CANCELED) &&
+           e.tfinger.touchID != SDL_PEN_TOUCHID && e.tfinger.touchID != SDL_MOUSE_TOUCHID;
+}
+static void touchPush(SDL_Window* window, const std::vector<hotd::touch::Action>& actions)
+{
+    using A = hotd::touch::Action;
+    for (const A& a : actions) {
+        SDL_Event ev{};
+        if (a.type == A::Move) {
+            ev.type = SDL_EVENT_MOUSE_MOTION;
+            ev.motion.windowID = SDL_GetWindowID(window);
+            ev.motion.which = SDL_TOUCH_MOUSEID;
+            ev.motion.x = a.x, ev.motion.y = a.y, ev.motion.xrel = a.dx, ev.motion.yrel = a.dy;
+        } else if (a.type == A::Wheel) {
+            ev.type = SDL_EVENT_MOUSE_WHEEL;
+            ev.wheel.windowID = SDL_GetWindowID(window);
+            ev.wheel.which = SDL_TOUCH_MOUSEID;
+            ev.wheel.y = float(a.wheel);
+            ev.wheel.mouse_x = a.x, ev.wheel.mouse_y = a.y;
+        } else {
+            const bool down = a.type == A::Down;
+            ev.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+            ev.button.windowID = SDL_GetWindowID(window);
+            ev.button.which = SDL_TOUCH_MOUSEID;
+            ev.button.button = SDL_BUTTON_LEFT;
+            ev.button.down = down;
+            ev.button.clicks = 1;
+            ev.button.x = a.x, ev.button.y = a.y;
+        }
+        SDL_PushEvent(&ev);
+    }
+}
+static bool touchFingerDown()   // any finger on the screen now (SDL's own state)
+{
+    int devices = 0;
+    SDL_TouchID* ids = SDL_GetTouchDevices(&devices);
+    bool held = false;
+    for (int d = 0; ids && d < devices && !held; ++d) {
+        int n = 0;
+        SDL_Finger** fingers = SDL_GetTouchFingers(ids[d], &n);
+        held = fingers && n > 0;
+        SDL_free(fingers);
+    }
+    SDL_free(ids);
+    return held;
+}
+#endif
+static bool touchPoll(SDL_Event* e, SDL_Window* window, bool direct)
+{
+#if HOTD_TOUCH
+    for (;;) {
+        if (!SDL_PollEvent(e)) {
+            const auto held = gTouchUi.tick(SDL_GetTicks());   // a finger held still: the button goes down
+            if (held.empty())
+                return false;
+            touchPush(window, held);
+            continue;
+        }
+        // Android's Back button / gesture is Escape: back in the menus, pause in play
+        if ((e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP) && e->key.scancode == SDL_SCANCODE_AC_BACK) {
+            e->key.scancode = SDL_SCANCODE_ESCAPE;
+            e->key.key = SDLK_ESCAPE;
+        }
+        if (!touchScreenEvent(*e))
+            return true;
+        if (direct && !gTouchUi.tracking(int64_t(e->tfinger.fingerID)))
+            return true;
+        int w = 0, h = 0;
+        SDL_GetWindowSize(window, &w, &h);
+        gTouchUi.setSize(float(h));
+        const float x = e->tfinger.x * float(w), y = e->tfinger.y * float(h);
+        const int64_t f = int64_t(e->tfinger.fingerID);
+        if (e->type == SDL_EVENT_FINGER_DOWN)
+            touchPush(window, gTouchUi.down(f, x, y, SDL_GetTicks()));
+        else if (e->type == SDL_EVENT_FINGER_MOTION)
+            touchPush(window, gTouchUi.move(f, x, y));
+        else
+            touchPush(window, gTouchUi.up(f, x, y, e->type == SDL_EVENT_FINGER_CANCELED));
+    }
+#else
+    (void)window, (void)direct;
+    return SDL_PollEvent(e);
+#endif
+}
+
 #if defined(__ANDROID__)
 // quest: the player's game files are not in the app's folder yet: the setup page is this message instead (on the big
 // screen), the folder is looked at again every 3 s; once both are there, the launcher's Start as at a normal start (the
@@ -5053,6 +5147,12 @@ int main(int argc, char* argv[])
     argc = int(questArgs.size());
     argv = questArgv.data();
 #endif
+#if HOTD_TOUCH
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");   // (touchPoll makes the menus' mouse events itself)
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     // relprep: --version (the one version: CMakeLists.txt's project(... VERSION ...), generated/hotd_version.h)
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]) == "--version") {
@@ -7989,7 +8089,8 @@ int main(int argc, char* argv[])
     // HOTD_SETUP_TEST=1 (setup, testing): as a player's start (hidden): the saved fullscreen, the setup page shown even
     // with the files known, Enter pressed; the window's state printed on each switch, the run ends at the menu
     const bool setupTest = std::getenv("HOTD_SETUP_TEST") != nullptr;
-    const bool startFullscreen = (!automated || setupTest) && (fullscreenOpt >= 0 ? fullscreenOpt != 0 : (cfg.fullscreen && launcher));
+    const bool startFullscreen = HOTD_TOUCH ||   // (a phone: always, the system bars hidden)
+        ((!automated || setupTest) && (fullscreenOpt >= 0 ? fullscreenOpt != 0 : (cfg.fullscreen && launcher)));
     if (std::getenv("HOTD_FS_LOG")) {
         std::printf("start fullscreen: %d (automated %d)\n", startFullscreen ? 1 : 0, automated ? 1 : 0);
         return 0;
@@ -8661,6 +8762,11 @@ int main(int argc, char* argv[])
     padNote.setStyle(200, 255, 230, 120);
     padTarget.setStyle(0, 255, 60, 40);
     int fingersDown = 0;   // edgereload: touch-screen fingers down (a second one = reload)
+#if HOTD_TOUCH
+    hotd::touch::Shots touchShots;   // taps in play waiting for the gun
+    SDL_FingerID touchAimFinger = 0;
+    bool touchPauseTap = false;
+#endif
     int gunW = 0, gunH = 0;           // the window size the guns' coordinates belong to (resize / fullscreen: rescaled)
     bool keyAim[4][4] = {};           // keybind: each player's keyboard aim held: up, down, left, right (from the key events)
     // input: Windows tells the mice apart (SDL_MouseID) only in relative mouse mode (raw input); otherwise every mouse
@@ -14161,7 +14267,7 @@ int main(int argc, char* argv[])
             SDL_ShowCursor();
         if (screen == Screen::Launcher) {
             SDL_Event e;
-            while (SDL_PollEvent(&e)) {
+            while (touchPoll(&e, window, false)) {
 #if defined(__ANDROID__)
                 if (gQuestWaitFiles && e.type != SDL_EVENT_QUIT) continue;   // quest: the files message takes no input
 #endif
@@ -14466,7 +14572,7 @@ int main(int argc, char* argv[])
                 }
             }
             SDL_Event e;
-            while (SDL_PollEvent(&e)) {
+            while (touchPoll(&e, window, false)) {
                 // totdpacks: Practice: the text events are its keys; Escape drops a locked word (none locked: the round
                 // ends, its results), Backspace drops it with drop_lock_keys 2; every other printable key stays from
                 // the menu (the mouse still works the page: Exit)
@@ -15135,7 +15241,11 @@ int main(int argc, char* argv[])
             // player on a mouse / gun), each pad player's aim and trigger (its crosshair from the middle when the page
             // opens), a rumble on a hit
             // (the input test's injected button: from its events; SDL's state never sees a pushed event)
+            #if HOTD_TOUCH
+            in.mouseHeld = gTouchUi.buttonHeld();
+#else
             in.mouseHeld = inputTest ? feLeftHeld : (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK) != 0;
+#endif
             fe.artSeat = gRangeSeat;
             fe.rangeFlash = menu.cfg.teamFlash;
             fe.rangeMouseSeat = menu.cfg.p1Input == 0 || menu.cfg.p1Input == 3 ? 0 : menu.cfg.p2Input == 0 || menu.cfg.p2Input == 3 ? 1 : 0;
@@ -16170,7 +16280,7 @@ int main(int argc, char* argv[])
                 inputTest(4, host.runtime(), lw, lh);   // --input-test: Esc on the end screen
             SDL_Event e;
             bool back = false;
-            while (SDL_PollEvent(&e)) {
+            while (touchPoll(&e, window, false)) {
                 if (SDL_Event k; pads.menuKey(e, k)) e = k;   // pads: South / Start = Enter, East / Back = Esc
                 else if (pads.event(e)) continue;
                 if (e.type == SDL_EVENT_QUIT) running = false;
@@ -16758,7 +16868,7 @@ int main(int argc, char* argv[])
                               game::Typing::inPlay(rt);
         if (gTotd && gTyping && !gNet && !feAttract && screen == Screen::Game && !SDL_TextInputActive(window))
             SDL_StartTextInput(window);
-        while (SDL_PollEvent(&e)) {
+        while (touchPoll(&e, window, HOTD_TOUCH && !feAttract && !gScene.active() && !gPhoto.on)) {
             if (gVr && gVr->backend()->event(e))   // vr: the preview's head keys (docs/vr.md)
                 continue;
             if (gScene.active() && !feAttract && sceneEvent(e))
@@ -16809,6 +16919,44 @@ int main(int argc, char* argv[])
                 gNet->dropContinue();   // (a player left: Enter = the host goes on without them)
                 continue;
             }
+#if HOTD_TOUCH
+            // in play: every finger put down shoots where it touched (no buttons on the screen)
+            if (touchScreenEvent(e) && !feAttract) {
+                if (e.type == SDL_EVENT_FINGER_MOTION) {
+                    // the newest finger drags the crosshair (Survival's held SMG), once its own shot has been taken
+                    Gun& g = guns[playerOf(SDL_TOUCH_MOUSEID)];
+                    if (!paused && e.tfinger.fingerID == touchAimFinger && touchShots.empty() && !g.trigger) {
+                        g.x = e.tfinger.x * float(lw), g.y = e.tfinger.y * float(lh);
+                        g.pointer = true;
+                    }
+                } else if (e.type == SDL_EVENT_FINGER_DOWN) {
+                    skipMouse = true;   // held: the cut-scene's hold-to-skip
+                    const float tx = e.tfinger.x * float(lw), ty = e.tfinger.y * float(lh);
+                    if (paused) {   // a tap on a pause item chooses it (checked below, once its place is known)
+                        guns[0].x = tx, guns[0].y = ty, guns[0].pointer = true;
+                        pauseIn.pointerMoved = pauseIn.activate = touchPauseTap = true;
+                    } else {
+                        touchAimFinger = e.tfinger.fingerID;
+                        touchShots.tap(tx, ty);
+                        // a tap while out of the game is the Start button too: continue / join (not while the name
+                        // entry is up: its letters are shot)
+                        const int p = playerOf(SDL_TOUCH_MOUSEID);
+                        game::Runtime& trt = host.runtime();
+                        const int16_t mode = trt.mem.at<int16_t>(game::A::G::game_mode);
+                        const int seat = trt.soloSeat == 1 && p < 2 ? 1 - p : p;
+                        if ((mode == 4 || mode == 5) && !trt.name_entry_active() &&
+                            trt.mem.at<port::a::Player>(trt.player_rec(seat)).state != 5) {
+                            if (gNet) netStart = true;
+                            else trt.player_join(p);
+                        }
+                    }
+                } else if (!touchFingerDown()) {
+                    skipMouse = false;
+                    guns[playerOf(SDL_TOUCH_MOUSEID)].held = false;
+                }
+                continue;
+            }
+#endif
             if (e.type == SDL_EVENT_QUIT) running = false;
             else if (feAttract && ((e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && !isFullscreenKey(e) && !isSystemKey(e) && e.key.key != SDLK_F12 &&
                                     !(e.key.mod & SDL_KMOD_ALT) && e.key.key != SDLK_LALT && e.key.key != SDLK_RALT) ||
@@ -17001,6 +17149,20 @@ int main(int argc, char* argv[])
             // focus back (Alt+Tab): the pause stays until Continue (user 2026-10-17; the PC resumes by itself here,
             // 0x4185BC message 0xF -> 0x41ACF0)
         }
+#if HOTD_TOUCH
+        if (paused || feAttract || screen != Screen::Game)
+            touchShots.clear();
+        else {
+            const int p = playerOf(SDL_TOUCH_MOUSEID);
+            hotd::touch::Shots::Shot s{};
+            if (touchShots.next(guns[p].trigger, s)) {
+                guns[p].x = s.x, guns[p].y = s.y;
+                guns[p].pointer = true;
+                guns[p].trigger = true;
+                guns[p].held = touchFingerDown();
+            }
+        }
+#endif
         // questsim (2026-11-10; docs/quest.md "Simulating the Quest 3"): the headset's session no longer FOCUSED (the
         // Meta menu over the game: VISIBLE; the headset off: STOPPING) paused nothing: the creatures went on attacking
         // a player who could not shoot (OpenXR hands no input then). The game's pause, as Alt+Tab on the PC (Continue
@@ -17262,6 +17424,11 @@ int main(int argc, char* argv[])
                             py = guns[0].y / s;
                 pauseIn.hover = hud.pauseItemAt(px, py);
             }
+#if HOTD_TOUCH
+            if (touchPauseTap && pauseIn.hover < 0)
+                pauseIn.activate = false;   // (a tap beside the items chooses nothing)
+            touchPauseTap = false;
+#endif
             if (paused && gVr && view) {   // quest: the VR gun on the pause items (the HUD panel: the arcade screen's
                 const vr::Scene::Aim va = gVr->takeAim();   // plane), the trigger chooses (no mouse on a headset)
                 if (va.valid) {
@@ -17331,6 +17498,9 @@ int main(int argc, char* argv[])
                 const SDL_MouseButtonFlags mouseNow = SDL_GetMouseState(nullptr, nullptr);
                 const bool* keysNow = SDL_GetKeyboardState(nullptr);
                 bool held = skipMouse && (inputTest || (mouseNow & SDL_BUTTON_LMASK) != 0);
+#if HOTD_TOUCH
+                held = skipMouse && touchFingerDown();
+#endif
                 for (size_t k = 0; k < skipKeys.size() && !held; ++k)   // (totd5: the skip test's injected Space too)
                     held = skipKeys[k] && (inputTest || gTotdPlay || (keysNow && keysNow[k]));   // (totd7: --totd-play's injected keys)
                 for (int p = 0; p < game::kInputPlayers && !held; ++p)

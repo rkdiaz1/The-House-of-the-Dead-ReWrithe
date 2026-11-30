@@ -30,7 +30,7 @@
 namespace hotd::port { extern bool gAttractGore; }
 namespace hotd::game {
 
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) && defined(HOTD_OPENXR)
 bool menuQuest = true;
 #else
 bool menuQuest = std::getenv("HOTD_QUEST_MENUS") && *std::getenv("HOTD_QUEST_MENUS") && *std::getenv("HOTD_QUEST_MENUS") != '0';

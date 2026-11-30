@@ -4,6 +4,8 @@
 // all kept in the cache folder (launcher.ini, LaunchConfig below). Mouse: the buttons; keys: Enter = Start, Esc = Quit.
 #pragma once
 
+#include "util/touch_ui.h"
+
 #include "game/keybinds.h"
 #include "game/model_mix.h"
 #include "game/sights.h"
@@ -353,7 +355,7 @@ struct LaunchConfig {
     // cut-scenes, the ending, the car), "1=sophie,2=g" (seat=character key or number, main.cpp charPicksParse; empty:
     // the arcade's Rogan / G); launcher.ini characters=, --char
     std::string characters;
-    bool autoReload = false;     // hud3: an empty gun reloads by itself (as a shot off the screen; not in the originals)
+    bool autoReload = HOTD_TOUCH;   // hud3: an empty gun reloads by itself (as a shot off the screen; not in the originals); a phone: on
     // GitHub #17 (user 2026-11-03 "HOTD 2 style reloading"): a mouse crosshair moved onto the screen's edge reloads,
     // no shot needed (launcher.ini edgereload=)
     bool edgeReload = false;

@@ -1,0 +1,30 @@
+# Android phone APK (docs/android.md). No game data is used or packaged.
+name: Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-touch]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" > /dev/null || true
+      - name: Touch rules test
+        run: g++ -std=c++20 -Isrc tests/touch_ui_test.cpp -o /tmp/touch_test && /tmp/touch_test
+      - name: Build APK
+        run: bash tools/make_android_apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HOTD-ReWrithe-android
+          path: build-android/HOTD-ReWrithe-android-debug.apk
+          if-no-files-found: error

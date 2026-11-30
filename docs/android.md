@@ -1,7 +1,8 @@
 # Android (phone / tablet), touch
 
 Build: `bash tools/make_android_apk.sh` (Linux; Android SDK + NDK, JDK 17+). arm64-v8a, Android 9+, OpenGL ES 3.
-No game data in the APK: the first start imports your own `hotd.zip` and a .zip of your 1998 PC game.
+No game data in the APK: the first start imports your own `hotd.zip` and a .zip of your 1998 PC game (the installed folder,
+or its CD image: .cue + .bin, or .iso).
 
 | Touch | In play | Menus |
 |---|---|---|

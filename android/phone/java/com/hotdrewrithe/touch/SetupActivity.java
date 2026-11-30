@@ -17,6 +17,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -45,7 +46,7 @@ public class SetupActivity extends Activity {
         status.setTextSize(16);
         page.addView(status);
         arcadeButton = button(page, "1. Escolher o ROM do arcade (hotd.zip)", PICK_ARCADE);
-        pcButton = button(page, "2. Escolher o jogo de PC (.zip)", PICK_PC);
+        pcButton = button(page, "2. Escolher o jogo de PC (.zip: pasta instalada ou CD .bin/.cue)", PICK_PC);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
         setContentView(scroll);
@@ -91,7 +92,7 @@ public class SetupActivity extends Activity {
     private void refresh(String message) {
         status.setText("O jogo precisa dos SEUS arquivos originais (nada vem no APK).\n\n"
             + "ROM do arcade (MAME \"hotd\", Revision A): " + (hasArcade() ? "OK" : "falta") + "\n"
-            + "Jogo de PC de 1998 (pasta instalada, compactada em .zip): " + (hasPc() ? "OK" : "falta")
+            + "Jogo de PC de 1998 (.zip da pasta instalada ou do CD .bin/.cue): " + (hasPc() ? "OK" : "falta")
             + (message.isEmpty() ? "" : "\n\n" + message));
     }
 
@@ -107,7 +108,7 @@ public class SetupActivity extends Activity {
         arcadeButton.setEnabled(false);
         pcButton.setEnabled(false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        refresh("Copiando, aguarde...");
+        refresh("Importando, aguarde. Uma imagem de CD pode levar alguns minutos. Não feche o app.");
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -115,7 +116,7 @@ public class SetupActivity extends Activity {
                 try {
                     if (request == PICK_ARCADE) importArcade(uri);
                     else importPc(uri);
-                } catch (Exception e) {
+                } catch (Exception | UnsatisfiedLinkError e) {
                     error = "Erro: " + e.getMessage();
                 }
                 final String message = error;
@@ -159,10 +160,15 @@ public class SetupActivity extends Activity {
         if (!part.renameTo(to)) throw new IOException("não foi possível salvar hotd.zip");
     }
 
-    /** The zip unpacked; the folder that holds THOTD.EXE (at any depth) becomes files/pc. */
+    /**
+     * The zip unpacked. An installed game (THOTD.EXE at any depth): its folder becomes files/pc. A CD image (.cue and
+     * .bin, or .iso): the disc's files are copied out first.
+     */
     private void importPc(Uri uri) throws IOException {
         File temp = new File(base(), "pc_import");
+        File disc = new File(base(), "pc_disc");
         delete(temp);
+        delete(disc);
         String root = temp.getCanonicalPath() + File.separator;
         try (ZipInputStream zip = new ZipInputStream(open(uri))) {
             for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
@@ -172,13 +178,50 @@ public class SetupActivity extends Activity {
                 copy(zip, to);
             }
             File game = findGameDir(temp);
-            if (game == null) throw new IOException("THOTD.EXE não encontrado no .zip");
+            if (game == null) {
+                File image = findImage(temp);
+                if (image == null)
+                    throw new IOException("o .zip não tem THOTD.EXE nem imagem de CD (.cue/.bin ou .iso)");
+                String error = DiscImport.run(image.getAbsolutePath(), disc.getAbsolutePath());
+                if (!error.isEmpty()) throw new IOException(error);
+                game = findGameDir(disc);
+                if (game == null) throw new IOException("THOTD.EXE não encontrado dentro da imagem de CD");
+                File music = new File(disc, "Music");
+                if (!game.equals(disc) && music.isDirectory() && !music.renameTo(new File(game, "Music")))
+                    throw new IOException("não foi possível salvar a música do CD");
+            }
             File pc = new File(base(), "pc");
             delete(pc);
             if (!game.renameTo(pc)) throw new IOException("não foi possível salvar os arquivos do PC");
         } finally {
             delete(temp);
+            delete(disc);   // (gone already when it became files/pc)
         }
+    }
+
+    /** The .cue if there is one, else the largest .iso / .img / .bin; null: no CD image. */
+    private static File findImage(File dir) {
+        File best = null;
+        File[] list = dir.listFiles();
+        if (list == null) return null;
+        for (File f : list) {
+            File found = f;
+            if (f.isDirectory()) {
+                found = findImage(f);
+                if (found == null) continue;
+            } else if (!isCue(f)) {
+                String n = f.getName().toLowerCase(Locale.ROOT);
+                if (!n.endsWith(".bin") && !n.endsWith(".iso") && !n.endsWith(".img")) continue;
+            }
+            if (best == null || (isCue(found) && !isCue(best))
+                    || (isCue(found) == isCue(best) && found.length() > best.length()))
+                best = found;
+        }
+        return best;
+    }
+
+    private static boolean isCue(File f) {
+        return f.getName().toLowerCase(Locale.ROOT).endsWith(".cue");
     }
 
     private static File findGameDir(File dir) {

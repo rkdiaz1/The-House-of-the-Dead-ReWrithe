@@ -182,14 +182,14 @@ struct Keyboard {
 inline Keyboard keyboard(float ww, float wh, bool digits)
 {
     // letters, digits and space only: the phone passes punctuation over by itself (game/typing.cpp)
-    static const char* const kRows[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM "};
-    constexpr float kSpace = 3.0f, kUnits = 10.0f;   // the widest row, in key widths
+    static const char* const kRows[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", " "};
+    constexpr float kSpace = 5.0f, kUnits = 10.0f;   // the widest row, in key widths
     Keyboard kb;
     // (narrower than the screen: the end keys stay within a thumb's reach, clear of the rounded corners)
-    const float unit = ww * 0.76f / kUnits, rowH = wh * 0.095f, bottom = wh * 0.985f;
+    const float unit = ww * 0.76f / kUnits, rowH = wh * 0.076f, bottom = wh * 0.985f;
     const int first = digits ? 0 : 1;
-    kb.top = bottom - rowH * float(4 - first);
-    for (int row = first; row < 4; ++row) {
+    kb.top = bottom - rowH * float(5 - first);
+    for (int row = first; row < 5; ++row) {
         float units = 0;
         for (const char* c = kRows[row]; *c; ++c)
             units += *c == ' ' ? kSpace : 1.0f;

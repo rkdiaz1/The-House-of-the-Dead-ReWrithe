@@ -75,6 +75,9 @@ int main()
                 CHECK(k.x + k.w <= o.x || o.x + o.w <= k.x || k.y + k.h <= o.y || o.y + o.h <= k.y);
             }
         }
+        for (const auto& k : kb.keys)
+            if (k.ch == ' ')   // the space bar: in the middle
+                CHECK(std::fabs(k.x + k.w / 2 - 1170) < 1);
         CHECK(!kb.covers(kb.top - 1) && kb.at(1170, kb.top - 1) == -1);
         CHECK(kb.top > 1080 * (digits ? 0.58f : 0.68f));   // the words keep most of the screen
     }

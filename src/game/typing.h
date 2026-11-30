@@ -274,6 +274,7 @@ public:
     // lists, the others data/typing/packs/<id>, mixed (each list the union); empty: the built-in only
     bool load(const std::vector<std::string>& dataDirs, std::string& err, const std::string& dictionary = "",
               const std::vector<std::string>& packs = {});
+    void singleWords();   // the phone: no prompt with a space (typing.cpp)
     // totdpacks: what load() took ("builtin + example-story, 912 prompts"), the packs asked for but not found
     std::string packsInfo, packsMissing;
     // totdpacks (Tenome's in-order typing): the chosen packs with order = text: their text in pieces, served in order to

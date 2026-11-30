@@ -59,7 +59,7 @@ int main()
     // the typing keyboard: every character of the game's words, on screen, no key over another
     for (const bool digits : {false, true}) {
         const auto kb = hotd::touch::keyboard(2340, 1080, digits);
-        const std::string need = std::string("ABCDEFGHIJKLMNOPQRSTUVWXYZ ") + (digits ? "0123456789" : "");
+        const std::string need = std::string("ABCDEFGHIJKLMNOPQRSTUVWXYZ") + (digits ? "0123456789" : "");
         for (const char c : need) {
             int found = 0;
             for (const auto& k : kb.keys) found += k.ch == c;
@@ -75,11 +75,10 @@ int main()
                 CHECK(k.x + k.w <= o.x || o.x + o.w <= k.x || k.y + k.h <= o.y || o.y + o.h <= k.y);
             }
         }
-        for (const auto& k : kb.keys)
-            if (k.ch == ' ')   // the space bar: in the middle
-                CHECK(std::fabs(k.x + k.w / 2 - 1170) < 1);
+        for (const auto& k : kb.keys)   // large keys, and no space bar (single words only)
+            CHECK(k.ch != ' ' && k.w > 2340 * 0.08f && k.h > 1080 * (digits ? 0.08f : 0.095f));
         CHECK(!kb.covers(kb.top - 1) && kb.at(1170, kb.top - 1) == -1);
-        CHECK(kb.top > 1080 * (digits ? 0.58f : 0.68f));   // the words keep most of the screen
+        CHECK(kb.top > 1080 * (digits ? 0.60f : 0.65f));   // the words keep most of the screen
     }
     std::puts("touch_ui: all passed");
 }

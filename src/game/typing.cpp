@@ -112,6 +112,49 @@ size_t Typing::promptCount() const
     return n;
 }
 
+// the phone (typing on glass: a sentence is too much): every prompt one word. Entries with a space leave the lists, the
+// bosses' and the tough ones' lists (sentences and phrases) take words instead, with lengths to match, and a pack's
+// text is served word by word
+void Typing::singleWords()
+{
+    const auto spaced = [](const std::string& s) { return s.find_first_of(" \t") != std::string::npos; };
+    for (auto& [name, l] : lists_)
+        l.erase(std::remove_if(l.begin(), l.end(), spaced), l.end());
+    std::vector<std::string> words;
+    std::set<std::string> have;
+    for (const std::string& name : cfg_.wordLists)
+        if (auto it = lists_.find(name); it != lists_.end())
+            for (const std::string& s : it->second)
+                if (s.size() >= 3 && have.insert(s).second) words.push_back(s);
+    if (!words.empty()) {
+        for (const std::string& name : cfg_.bossLists)
+            lists_[name] = words;
+        for (int d = 0; d < 5; ++d)
+            if (std::find(cfg_.wordLists.begin(), cfg_.wordLists.end(), cfg_.toughList[d]) == cfg_.wordLists.end())
+                lists_[cfg_.toughList[d]] = words;
+    }
+    static const int kMin[5] = {3, 4, 4, 5, 6}, kMax[5] = {5, 6, 7, 8, 9};
+    for (int d = 0; d < 5; ++d) {
+        cfg_.bossMin[d] = cfg_.toughMin[d] = kMin[d];
+        cfg_.bossMax[d] = cfg_.toughMax[d] = kMax[d];
+    }
+    for (auto it = lists_.begin(); it != lists_.end();)   // (no empty lists: pick()'s fallback)
+        it = it->second.empty() ? lists_.erase(it) : std::next(it);
+    std::vector<std::string> text;
+    for (const std::string& piece : text_) {
+        std::string w;
+        for (const char c : piece + " ")
+            if (c != ' ' && c != '\t')
+                w += c;
+            else {
+                if (std::any_of(w.begin(), w.end(), [](char k) { return std::isalnum(static_cast<unsigned char>(k)); }))
+                    text.push_back(w);
+                w.clear();
+            }
+    }
+    text_ = std::move(text);
+}
+
 bool Typing::load(const std::vector<std::string>& dataDirs, std::string& err, const std::string& dictionary,
                   const std::vector<std::string>& packs)
 {
@@ -326,6 +369,8 @@ bool Typing::load(const std::vector<std::string>& dataDirs, std::string& err, co
         if (!textKey.empty()) textKey += ":" + std::to_string(text_.size());
         packsInfo = took + (bossAny ? "" : " (the built-in boss sentences)");
     }
+    if (HOTD_TOUCH)
+        singleWords();
     if (promptCount() == 0) {
         err = "no prompts in data/typing/" + cfg_.dictionary + " (looked in " + looked + ")";
         return false;
@@ -590,7 +635,7 @@ void Typing::setPractice(std::vector<std::string> words, std::string keys)
 {
     practiceWords_.clear();
     for (std::string& w : words)
-        if (!w.empty() && int(practiceWords_.size()) < std::max(0, cfg_.practiceWords)) practiceWords_.push_back(std::move(w));
+        if (!w.empty() && !(HOTD_TOUCH && w.find(' ') != std::string::npos) && int(practiceWords_.size()) < std::max(0, cfg_.practiceWords)) practiceWords_.push_back(std::move(w));
     practiceKeys_.clear();
     for (const char c : keys)
         if (c >= 'a' && c <= 'z' && practiceKeys_.find(c) == std::string::npos && int(practiceKeys_.size()) < std::max(0, cfg_.practiceKeys))

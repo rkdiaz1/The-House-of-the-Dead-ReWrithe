@@ -22,6 +22,7 @@ Code: `src/util/touch_ui.h` (gesture rules, test `tests/touch_ui_test.cpp`), `to
 - Picture defaults: 60 FPS with Smooth Motion (or up to 120 FPS in Video), menus at 60, no live demo behind the menu.
   Shadow Depth 24 (64 is MAME's curve, which turns every shade up to 64 black).
 - Auto Reload off (Controls): a pistol button above the bullets reloads.
-- The Typing of the Dead 0 has its own see-through keyboard (letters and space; digits only while a word needs them; punctuation is skipped by itself); the words stay above it.
-- The app icon is the PC version's own (a red crosshair, tools/make_neutral_icon.py). The reload button is our own pixel art.
+- The Typing of the Dead 0 has its own see-through keyboard with large keys (letters; digits only while a word needs them; no space bar); the words stay above it.
+- On the phone every typing prompt is a single word, the bosses' too.
+- The app icon is this port's own drawing (a house in a crosshair). The reload button is our own pixel art.
 - One player only: no PRESS START for a second seat, and the character select shows one large character.

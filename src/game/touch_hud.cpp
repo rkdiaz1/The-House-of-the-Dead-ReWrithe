@@ -160,10 +160,10 @@ void drawTouchKeyboard(const hotd::touch::Keyboard& kb, int pressed, int ww, int
                 else
                     p.blend(x, y, edge ? 215 : 8, edge ? 205 : 8, edge ? 195 : 10, edge ? 105 : 95);
             }
-        const std::string text = k.ch == ' ' ? "SPACE" : std::string(1, k.ch);
+        const std::string text(1, k.ch);
         const uint8_t white[3] = {245, 240, 230};
         int tw = 0, th = 0;
-        const int scale = std::max(2, int(k.h * (k.ch == ' ' ? 0.36f : 0.52f)) / 10);
+        const int scale = std::max(2, int(k.h * 0.52f) / 9);
         const std::vector<uint8_t> img = TypingHud::textImage(text, white, scale, tw, th);
         const int tx = x0 + (x1 - x0 - tw) / 2, ty = y0 + (y1 - y0 - th) / 2;
         for (int y = 0; y < th; ++y)

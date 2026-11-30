@@ -181,24 +181,25 @@ struct Keyboard {
 };
 inline Keyboard keyboard(float ww, float wh, bool digits)
 {
-    // letters, digits and space only: the phone passes punctuation over by itself (game/typing.cpp)
-    static const char* const kRows[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", " "};
-    constexpr float kSpace = 5.0f, kUnits = 10.0f;   // the widest row, in key widths
+    // letters (and digits) only: the phone's prompts are single words (no space), punctuation passed over by itself
+    // (game/typing.cpp)
+    static const char* const kRows[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
+    constexpr float kUnits = 10.0f;   // the widest row, in key widths
     Keyboard kb;
-    // (narrower than the screen: the end keys stay within a thumb's reach, clear of the rounded corners)
-    const float unit = ww * 0.76f / kUnits, rowH = wh * 0.076f, bottom = wh * 0.985f;
+    // (a little narrower than the screen: the end keys clear of the rounded corners; tall keys down at the bottom edge,
+    // a little less so with the digits' row up, the words' room above)
+    const float unit = ww * 0.88f / kUnits, rowH = wh * (digits ? 0.095f : 0.112f), bottom = wh * 0.995f;
     const int first = digits ? 0 : 1;
-    kb.top = bottom - rowH * float(5 - first);
-    for (int row = first; row < 5; ++row) {
+    kb.top = bottom - rowH * float(4 - first);
+    for (int row = first; row < 4; ++row) {
         float units = 0;
         for (const char* c = kRows[row]; *c; ++c)
-            units += *c == ' ' ? kSpace : 1.0f;
+            units += 1.0f;
         float x = (ww - units * unit) * 0.5f;
-        const float y = kb.top + rowH * float(row - first), gap = unit * 0.04f;
+        const float y = kb.top + rowH * float(row - first), gap = unit * 0.035f;
         for (const char* c = kRows[row]; *c; ++c) {
-            const float w = (*c == ' ' ? kSpace : 1.0f) * unit;
-            kb.keys.push_back({*c, x + gap, y + gap, w - 2 * gap, rowH - 2 * gap});
-            x += w;
+            kb.keys.push_back({*c, x + gap, y + gap, unit - 2 * gap, rowH - 2 * gap});
+            x += unit;
         }
     }
     return kb;

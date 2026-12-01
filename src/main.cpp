@@ -1694,6 +1694,10 @@ static std::vector<game::Frontend::Extra> totdMenuRows(game::LaunchConfig& c, st
     };
     r.push_back({"Statistics", []() { return std::string("Open >"); }, []() { if (gTotdStatsPage) gTotdStatsPage(); },
                  "Words per minute, accuracy, words and your most missed keys and words: this session and all games"});
+    if (HOTD_TOUCH)   // (a phone: no word pack folders, no system voice)
+        std::erase_if(r, [](const game::Frontend::Extra& e) {
+            return std::string(e.name) == "Word Packs" || std::string(e.name) == "Speak the Words";
+        });
     return r;
 }
 // totdpacks: the Word Packs page: the built-in words and each pack found (data/typing/packs under each data folder),
@@ -1754,6 +1758,8 @@ static std::vector<game::Frontend::Extra> totdMutatorRows(game::LaunchConfig& c,
     row("No Backspace", &M::noBackspace, "A word once begun cannot be dropped: Escape and Backspace do nothing (no high score table)");
     row("Double Speed", &M::doubleSpeed, "The creatures and the whole game twice as fast, your typing as it is (no high score table)");
     row("Reversed Words", &M::reversed, "Every word and sentence is typed backwards (no high score table)");
+    if (HOTD_TOUCH)   // (no Backspace key on the game's keyboard)
+        std::erase_if(r, [](const game::Frontend::Extra& e) { return std::string(e.name) == "No Backspace"; });
     return r;
 }
 static std::vector<game::Frontend::Extra> totdStatsRows()
@@ -14942,7 +14948,7 @@ int main(int argc, char* argv[])
                             (e.button.button == SDL_BUTTON_LEFT ? galleryDrag : galleryPanDrag) = true;
                             galleryDragX = e.button.x;
                             galleryDragY = e.button.y;
-                            if (galleryFull) continue;   // (the full view: no clicks on the page)
+                            if (galleryFull && !HOTD_TOUCH) continue;   // (the full view: no clicks on the page; a phone: its button)
                         }
                     } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
                         if (e.button.button == SDL_BUTTON_LEFT) galleryDrag = false;
@@ -15768,7 +15774,7 @@ int main(int argc, char* argv[])
                     fe.screenGallery();
                     fe.render(feCanvas);
                 }
-                if (fe.galleryFull() && galleryHint < 1.0f) {   // the prompts' band fading out (its pixels' alpha)
+                if (!HOTD_TOUCH && fe.galleryFull() && galleryHint < 1.0f) {   // the prompts' band fading out (its pixels' alpha)
                     const float a = std::max(0.0f, galleryHint);
                     for (size_t i = size_t(game::Frontend::kGalleryHintY) * game::Frontend::kWidth * 4 + 3; i < feCanvas.size(); i += 4)
                         feCanvas[i] = uint8_t(float(feCanvas[i]) * a);
@@ -15777,7 +15783,7 @@ int main(int argc, char* argv[])
             }
             if (fe.galleryRemake() && gallery.isOpen())   // gallery3: the Remake layout's page in three parts
                 gallery.drawSplit(feCanvas, ww, wh);
-            else if (fe.gpuLayers && fe.galleryRE() && fe.galleryFull() && galleryHint < 1.0f) {
+            else if (!HOTD_TOUCH && fe.gpuLayers && fe.galleryRE() && fe.galleryFull() && galleryHint < 1.0f) {
                 game::Frontend::RemakeLayers L = fe.remakeLayers();   // regallery: the full view's controls fading out
                 L.fade = 1.0f - std::max(0.0f, galleryHint);
                 hud.drawRemake(L, ww, wh);

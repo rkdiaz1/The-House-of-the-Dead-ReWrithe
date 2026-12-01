@@ -361,7 +361,7 @@ void Frontend::drawRJRow(Widget& w)
                 for (int px = int(float(rtl ? x + ww + 5 : x - 8) * S); px < int(float(rtl ? x + ww + 8 : x - 5) * S); ++px)
                     rBlend(px, py, tint(0xD0180E), 0.95f);
     }
-    const float th = 14.0f, ty = float(y) + (float(hh) - th) / 2;
+    const float th = HOTD_TOUCH ? 19.0f : 14.0f, ty = float(y) + (float(hh) - th) / 2;
     rText(w.text, float(rtl ? x + ww - 6 : x + 6), ty, th, chosen || lit ? kRowLit : kRowText, rtl ? 2 : 0, 0.05f, w.seed + 1,
           kTxOutline | kTxShadow);
     if (!w.value.empty())
@@ -449,7 +449,8 @@ void Frontend::remakeChapters()
     end->help = chapterEnabled[4] ? "The ending plays after the Magician: clear Chapter 4 to see it" : "The ending: not ported yet";
     Widget* note = rWidget(0, 366, cw_, 18, &Frontend::drawRLabel, chapterEnabled[4] ? "after Chapter 4" : "not ported yet");
     note->user = int(kRowText), note->seed = 19;
-    rStripButton(cw_ / 2 - 80, 404, 160, 26, label(0x24), "Back to the main menu (Escape)", [this]() { screenMainMenu(); }, 300);
+    if (!HOTD_TOUCH)   // (a phone: the corner Back)
+        rStripButton(cw_ / 2 - 80, 404, 160, 26, label(0x24), "Back to the main menu (Escape)", [this]() { screenMainMenu(); }, 300);
     remakePrompts(root_, false, [this]() { screenMainMenu(); });
     if (remakeFirstFocus_ && !handShown_)
         remakeFocus(0);
@@ -487,7 +488,8 @@ void Frontend::remakeBossMode()
         }, &Frontend::hitRect);
         card->nav = true;
     }
-    rStripButton(cw_ / 2 - 80, 404, 160, 26, label(0x24), "Back to the main menu (Escape)", [this]() { screenMainMenu(); }, 300);
+    if (!HOTD_TOUCH)   // (a phone: the corner Back)
+        rStripButton(cw_ / 2 - 80, 404, 160, 26, label(0x24), "Back to the main menu (Escape)", [this]() { screenMainMenu(); }, 300);
     remakePrompts(root_, false, [this]() { screenMainMenu(); });
     if (remakeFirstFocus_ && !handShown_)
         remakeFocus(0);
@@ -520,7 +522,8 @@ void Frontend::remakeRanking()
             screenRanking();
         };
         for (int d = 0; d < 2; ++d) {
-            Widget* a = rWidget(d ? (cw_ + tw) / 2 + 6 : (cw_ - tw) / 2 - 34, 58, 28, 28, &Frontend::drawRSide);
+            Widget* a = HOTD_TOUCH ? rWidget(d ? (cw_ + tw) / 2 + 8 : (cw_ - tw) / 2 - 80, 42, 72, 56, &Frontend::drawRSide)
+                                   : rWidget(d ? (cw_ + tw) / 2 + 6 : (cw_ - tw) / 2 - 34, 58, 28, 28, &Frontend::drawRSide);
             a->user = d;
             a->help = d ? "The next table" : "The table before";
             setHandlers(a, [this, d, nTables](Widget&) {
@@ -554,7 +557,8 @@ void Frontend::remakeRanking()
             w->seed = 700 + i * 3;
         }
     }
-    rStripButton(cw_ / 2 - 80, 386, 160, 26, label(0x24), "Back to the main menu (Escape)", [this]() { screenMainMenu(); }, 300);
+    if (!HOTD_TOUCH)
+        rStripButton(cw_ / 2 - 80, 386, 160, 26, label(0x24), "Back to the main menu (Escape)", [this]() { screenMainMenu(); }, 300);
     rHelp_[1] = 421;
     remakePrompts(root_, nTables > 1, [this]() { screenMainMenu(); });
     if (remakeFirstFocus_ && !handShown_)
@@ -577,7 +581,8 @@ void Frontend::remakeBossTimes(int mode, int highlight)
     remakeTabs_ = 5, rTabCur_ = mode - 2;
     rTabFn_ = [this](int i) { screenBossTimes(2 + i); };
     for (int d = 0; d < 2; ++d) {   // (the PC's arrows 0x424D64 / 0x424E10: the boss before / after)
-        Widget* a = rWidget(d ? (cw_ + tw) / 2 + 6 : (cw_ - tw) / 2 - 34, 58, 28, 28, &Frontend::drawRSide);
+        Widget* a = HOTD_TOUCH ? rWidget(d ? (cw_ + tw) / 2 + 8 : (cw_ - tw) / 2 - 80, 42, 72, 56, &Frontend::drawRSide)
+                               : rWidget(d ? (cw_ + tw) / 2 + 6 : (cw_ - tw) / 2 - 34, 58, 28, 28, &Frontend::drawRSide);
         a->user = d;
         a->help = d ? "The next boss's times" : "The previous boss's times";
         setHandlers(a, [this, d, mode](Widget&) {
@@ -594,7 +599,8 @@ void Frontend::remakeBossTimes(int mode, int highlight)
         w->user = (i == highlight ? 1 : 0) | ((i & 1) ? 2 : 0);
         w->seed = 760 + i * 3;
     }
-    rStripButton(cw_ / 2 - 80, 386, 160, 26, label(0x24), "Back to the main menu (Escape)", [this]() { screenMainMenu(); }, 300);
+    if (!HOTD_TOUCH)
+        rStripButton(cw_ / 2 - 80, 386, 160, 26, label(0x24), "Back to the main menu (Escape)", [this]() { screenMainMenu(); }, 300);
     rHelp_[1] = 421;
     remakePrompts(root_, true, [this]() { screenMainMenu(); });
     if (remakeFirstFocus_ && !handShown_)

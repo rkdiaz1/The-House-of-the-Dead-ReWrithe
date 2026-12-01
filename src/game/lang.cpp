@@ -457,7 +457,7 @@ std::string phoneTidy(std::string s)
     for (const char* note : {" (Escape)", " (Esc)", " Click < or > (or Left / Right)", " Click < or >"})
         if (const size_t at = s.find(note); at != std::string::npos)
             s.erase(at, std::char_traits<char>::length(note));
-    static const char* const kSwap[][2] = {{"Click", "Tap"}, {"click", "tap"}, {"Clique", "Toque"}, {"clique", "toque"}};
+    static const char* const kSwap[][2] = {{"Dead 0", "Dead"}, {"DEAD 0", "DEAD"}, {"Click", "Tap"}, {"click", "tap"}, {"Clique", "Toque"}, {"clique", "toque"}};
     for (const auto& w : kSwap)
         for (size_t at = 0; (at = s.find(w[0], at)) != std::string::npos; at += std::char_traits<char>::length(w[1]))
             s.replace(at, std::char_traits<char>::length(w[0]), w[1]);

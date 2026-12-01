@@ -10,6 +10,7 @@
 // jukebox_measure.cpp). The front end draws the page
 // (Frontend::screenJukebox); this class keeps the lists and what plays.
 #pragma once
+#include "util/touch_ui.h"
 
 #include <cstdint>
 #include <functional>
@@ -41,7 +42,7 @@ public:
     enum Category { kMusic, kEffects, kVoices, kCategories };
     enum SourceId { kArcade, kPc };
     enum Mode { kOnce, kLoopOne, kLoopAll, kShuffle, kModes };
-    static constexpr int kPerPage = 10;
+    static constexpr int kPerPage = HOTD_TOUCH ? 6 : 10;   // (a phone: taller rows)
 
     // the lists from the PC cue table (audio must be init'ed with the PC files) and the music files found; arcade:
     // the arcade sound board can be started (startBoard: called when the arcade source plays; false: it cannot)

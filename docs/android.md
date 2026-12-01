@@ -24,5 +24,6 @@ Code: `src/util/touch_ui.h` (gesture rules, test `tests/touch_ui_test.cpp`), `to
 - Auto Reload off (Controls): a pistol button above the bullets reloads.
 - The Typing of the Dead 0 has its own see-through keyboard with large keys (letters; digits only while a word needs them; no space bar); the words stay above it.
 - On the phone every typing prompt is a single word, the bosses' too.
+- Phone menus: no second Back button on the main menu panels, no wordmark under the logo; the Gallery, Jukebox and score tables have large controls (the Gallery without Cut-scenes, blood / damage panels and layouts); The Typing of the Dead has Play and one Practice.
 - The app icon is this port's own drawing (a house in a crosshair). The reload button is our own pixel art.
 - One player only: no PRESS START for a second seat, and the character select shows one large character.

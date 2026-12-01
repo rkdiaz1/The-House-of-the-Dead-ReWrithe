@@ -917,7 +917,7 @@ std::vector<Frontend::MainItem> Frontend::mainMenuItems()
             // (rel130, user 2026-11-05: in the release, labelled "Experimental / Proof of Concept": the item's tag line,
             // its help line, a notice when it starts: main.cpp / Hud::drawTotdNote)
             // (vr, user 2026-11-09: not playable in VR: greyed, the help line says why)
-            items.push_back({-1, "The Typing of the Dead 0",
+            items.push_back({-1, HOTD_TOUCH ? "The Typing of the Dead" : "The Typing of the Dead 0",
                              totdNoVr ? "Not available in VR"
                                       : "Experimental / Proof of Concept: type the words over the enemies to shoot them (keyboard)",
                              totdNoVr ? std::function<void()>()
@@ -968,13 +968,19 @@ std::vector<Frontend::MainItem> Frontend::mainMenuItems()
         items.push_back({-1, "Back", "Back to More Modes (Escape)", group(kGroupMore)});
 #endif
     } else if (grp == kGroupTotd) {   // totdpacks: The Typing of the Dead 0's group (More Modes' item): the game, its Practice
-        heading("The Typing of the Dead 0");
-        items.push_back({-1, "Play", "Experimental / Proof of Concept: type the words over the enemies to shoot them (keyboard)",
+        heading(HOTD_TOUCH ? "The Typing of the Dead" : "The Typing of the Dead 0");
+        items.push_back({-1, HOTD_TOUCH ? "Play Game" : "Play", "Experimental / Proof of Concept: type the words over the enemies to shoot them (keyboard)",
                          startTotd ? std::function<void()>([this]() { const auto f = startTotd; f(); }) : nullptr});
+#if HOTD_TOUCH
+        // a phone: one Practice (the word lists; the misses' variant looks the same, and without misses is the same)
+        items.push_back({-1, "Practice", "Words float across the screen, no attacks",
+                         [this]() { const auto f = startTotdPractice; if (f) f(false); }});
+#else
         items.push_back({-1, "Practice: Word Packs", "Words float across the screen, no attacks: the word packs you chose (Options)",
                          [this]() { const auto f = startTotdPractice; if (f) f(false); }});
         items.push_back({-1, "Practice: Your Misses", "The same with the words you missed most (your statistics)",
                          [this]() { const auto f = startTotdPractice; if (f) f(true); }});
+#endif
         items.push_back({-1, "Back", "Back to More Modes (Escape)", group(kGroupMore)});
     } else if (grp == kGroupExtras) {
         heading("Extras");

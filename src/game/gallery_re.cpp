@@ -10,6 +10,7 @@
 // category slides the list in. The Classic style keeps the Classic page (frontend.cpp); K still switches the layouts.
 // The Cut-scenes page in the same language: the scenes by chapter in the middle, the scene's file with its options.
 #include "game/frontend.h"
+#include "util/touch_ui.h"
 #include "util/utf8.h"
 
 #include <algorithm>
@@ -27,7 +28,8 @@ constexpr uint32_t kRowText = 0xC4BDB5, kRowLit = 0xFFF2E6, kRowOff = 0x6A625C;
 constexpr uint32_t kBody = 0xCDC5BD;    // the description
 constexpr uint32_t kDim = 0x8E867E;     // the labels, the other categories / entries
 constexpr int kTx = 3;                  // kTxOutline | kTxShadow
-constexpr int kListRows = 9, kRowStep = 17;
+constexpr bool kPhone = HOTD_TOUCH != 0;
+constexpr int kListRows = kPhone ? 5 : 9, kRowStep = kPhone ? 30 : 17;
 constexpr int kOptArrows = 4;          // galfix2: drawReOpt's user bit: "< value >"
 constexpr float kOptArrowW = 11.0f;    // (the room each arrow takes, units)
 
@@ -108,7 +110,7 @@ void Frontend::drawReRow(Widget& w)
             const float t = (float(px) / S - float(x)) / float(ww);
             rBlend(px, py, tint(0x7A0A08), 0.3f * (1.0f - t));
         }
-    float th = 11.0f;   // (as the list draws it: a long name smaller, then cut)
+    float th = kPhone ? 15.0f : 11.0f;   // (as the list draws it: a long name smaller, then cut)
     std::string s = w.text;
     const float room = float(ww) - 18.0f;
     if (const float tw = rTextWidth(s, th); tw > room) th = std::max(9.0f, th * room / tw);
@@ -312,9 +314,9 @@ void Frontend::reColumn(const GalleryText& g, int selected)
     if (cats.empty())
         cats = {"Players", "Humans", "Creatures", "Bosses", "Items", "Cut Content"};
     const int n = int(cats.size());
-    for (int k = 0; k <= n; ++k) {
+    for (int k = 0; k <= n - (kPhone ? 1 : 0); ++k) {   // (a phone: no Cut-scenes page: its options are the PC's)
         const bool scenes = k == n;
-        Widget* w = rWidget(c.lx - 4, 60 + k * 22, c.lw + 4, 20, &Frontend::drawReCat, scenes ? "Cut-scenes" : cats[size_t(k)]);
+        Widget* w = rWidget(c.lx - 4, 60 + k * (kPhone ? 27 : 22), c.lw + 4, kPhone ? 26 : 20, &Frontend::drawReCat, scenes ? "Cut-scenes" : cats[size_t(k)]);
         w->user = (k == selected ? 1 : 0) | (scenes && !onScenes ? 2 : 0);
         w->seed = 31 + k * 3;
         if (scenes) {
@@ -439,7 +441,9 @@ void Frontend::remakeGallery(const GalleryText& g)
         {"H|-", "Blood / Damage", act(34)},   // (gallery blood: the panels under the file)
         {"Esc|B", "Back", act(6), 1},
     };
-    if (full) {   // (the full view: T / Escape show the page again)
+    if (kPhone)   // (big buttons instead: below)
+        legend.clear();
+    if (!kPhone && full) {   // (the full view: T / Escape show the page again)
         legend.erase(legend.begin() + 6);
         legend.back() = {"T/Esc|Start/B", "Show UI", act(11)};
     }
@@ -451,7 +455,11 @@ void Frontend::remakeGallery(const GalleryText& g)
         Widget* gr = rWidget(c.m, kHeight - 32, 300, 9, &Frontend::drawRText,
                              g.group + "   " + std::to_string(g.index + 1) + " / " + std::to_string(g.count));
         gr->user = int(kDim), gr->id = 0, gr->seed = 14;
-        reLegend(legend, c.m + 310, cw_ - c.m);
+        if (kPhone) {
+            Widget* show = rStripButton(cw_ - c.m - 170, kHeight - 54, 170, 42, "Show Menu", "", act(11), 960);
+            show->tag = 1;   // (Android's back too)
+        } else
+            reLegend(legend, c.m + 310, cw_ - c.m);
         if (!g.status.empty()) {
             Widget* st = rWidget(0, kHeight / 2 - 6, cw_, 12, &Frontend::drawRText, g.status);
             st->user = int(kRowText), st->id = 1;
@@ -506,7 +514,7 @@ void Frontend::remakeGallery(const GalleryText& g)
                         if (float(px) / S < float(lx - 4) + 2.5f) rBlend(px, py, tint(0xD0180E), 0.95f);
                     }
             std::string s = size_t(k) < names.size() ? names[size_t(k)] : std::string();
-            float th = 11.0f;   // (a long name: smaller, then cut)
+            float th = kPhone ? 15.0f : 11.0f;   // (a long name: smaller, then cut)
             if (const float tw = rTextWidth(s, th); tw > float(lw - 14)) th = std::max(9.0f, th * float(lw - 14) / tw);
             s = util::utf8Fit(s, "..", [&](const std::string& t) { return rTextWidth(t, th) <= float(lw - 14); });
             rText(s, float(lx + 6), float(y) + (float(h) - th) / 2, th, k == cur ? kRowLit : kDim, 0, 0.0f, 300 + r, kTx);
@@ -524,13 +532,28 @@ void Frontend::remakeGallery(const GalleryText& g)
             screenGallery();
         });
     // the controls (the list's keys first)
-    legend.insert(legend.begin(), {{"Q/E|LB/RB", "Entry", nullptr}, {"Tab|L3", "Category", nullptr}});
-    reLegend(legend, c.lx, cw_ - c.m);
+    if (kPhone) {   // a bar of buttons a thumb can hit; the model itself: swipe sideways to turn, up / down to zoom
+        const struct { const char* label; int action; } bar[7] = {
+            {"Previous", 0}, {"Next", 1}, {g.playing ? "Pause" : "Animate", 4}, {"Pose", 3},
+            {"Light", 14}, {"Scenery", 7}, {"Back", 6}};
+        const int gap = 6, bw = (cw_ - 2 * c.m - 6 * gap) / 7;
+        for (int i = 0; i < 7; ++i) {
+            Widget* b = rStripButton(c.m + i * (bw + gap), 430, bw, 42, bar[i].label, "", act(bar[i].action), 960 + i * 3);
+            if (bar[i].action == 6)
+                b->tag = 1;
+        }
+        // (at the stage's top right: clear of the file at the right)
+        rStripButton(c.stageX + c.stageW - 124, 14, 120, 40, "Hide Menu", "", act(11), 985);
+        rHelp_[1] = 4000;   // (no hover help on a phone: out of sight)
+    } else {
+        legend.insert(legend.begin(), {{"Q/E|LB/RB", "Entry", nullptr}, {"Tab|L3", "Category", nullptr}});
+        reLegend(legend, c.lx, cw_ - c.m);
+    }
     if (!g.status.empty()) {   // (a model that cannot be drawn: why, in the stage's middle)
         Widget* st = rWidget(reFrame_[0], reFrame_[1] + reFrame_[3] / 2 - 6, reFrame_[2], 12, &Frontend::drawRText, g.status);
         st->user = int(kRowText), st->id = 1, st->seed = 51;
     }
-    if (!info) {   // (the file hidden: I brings it back)
+    if (!info && !kPhone) {   // (the file hidden: I brings it back)
         reFile_.wantKey = reFile_.wantSig = "";
         const int hw = int(std::ceil(25.0f + rTextWidth("Show the file", 10.0f))) + 2;   // (a key cap, as the controls)
         Widget* hint = rWidget(cw_ - c.m - hw, 26, hw, 18, &Frontend::drawRePrompt, "Show the file");
@@ -592,8 +615,10 @@ void Frontend::remakeGallery(const GalleryText& g)
             {"Layout", "Remake", "The Gallery's other layouts: the portraits, the Classic page. Key: K. Click < or >", 15, 33, true},
         };
     }
-    const int optH = 15, optY = 430 - int(opts.size()) * optH - 34;
-    {
+    if (kPhone)
+        opts.clear();   // (its viewer settings are the bar's buttons; the PC's layouts, blood and damage panels left out)
+    const int optH = 15, optY = kPhone ? 446 : 430 - int(opts.size()) * optH - 34;
+    if (!kPhone) {
         // the panels' names (the shown one lit; a click shows it, H the next)
         static const char* const kPanels[3] = {"Viewer", "Blood", "Damage"};
         // polish (user 2026-11-03: the tabs were small words crowded on the rule, the hand pointing at one covered it):

@@ -930,6 +930,8 @@ void Frontend::remakePrompts(Widget* root, bool tabsKeys, std::function<void()> 
     // (the main menu: Escape is its last item's, Quit / Back; the pages: this prompt is Escape's widget)
     ps.push_back({top ? "Quit" : "Back", "Esc", "B", back, screen_ == 1 || screen_ == 21 ? 0 : 1});
     ps.push_back({"Accept", "Enter", "A", nullptr, 0});
+    if (kPhone && screen_ == 1)   // (the main menu's panels have their own Back / Quit item: no second one in the corner)
+        return;
     if (kPhone) {
         const P b = ps[ps.size() - 2];
         const int bw = std::max(104, int(std::ceil(rTextWidth(b.label, 19.0f))) + 40), bh = 40;
@@ -2522,7 +2524,7 @@ void Frontend::drawRPanel(Widget& w)
             const float lw = std::min(340.0f, float(cw_) * 0.5f), lh = lw * float(logoH_) / float(logoW_);
             const float lx = (float(cw_) - lw) / 2, ly = std::max(4.0f, float(p[1]) - lh + 22.0f);
             rImage(logo_, logoW_, logoH_, lx, ly, lw, lh, 1.0f);
-            if (wordW_ > 0) {   // logo2: the wordmark centred at the logo's (286, 282) (of its 645 x 340), 3x art
+            if (wordW_ > 0 && !kPhone) {   // (a phone: the logo alone) logo2: the wordmark centred at the logo's (286, 282) (of its 645 x 340), 3x art
                 const float k = lw / float(logoW_), ww = float(wordW_) / 3 * k, wh = float(wordH_) / 3 * k;
                 rImageSoft(word_, wordW_, wordH_, lx + 286.0f * k - ww / 2, ly + 282.0f * k - wh / 2, ww, wh);
             }

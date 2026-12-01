@@ -2,6 +2,7 @@
 // page is (the hall without the logo, white 24 labels, the PC's page arrows 0xD8 / 0xD9, the help line), from the
 // host's texts (jukeboxText) and actions (onJukebox).
 #include "game/frontend.h"
+#include "util/touch_ui.h"
 #include "game/lang.h"
 #include "util/utf8.h"
 
@@ -11,7 +12,7 @@
 namespace hotd::game {
 
 namespace {
-constexpr int kRowsY = 0x5A, kRowH = 22, kRows = 10;   // the list: ten rows from y 0x5A
+constexpr int kRowsY = 0x5A, kRowH = 22, kRows = HOTD_TOUCH ? 6 : 10;   // the list: ten rows from y 0x5A
 constexpr int kPanel[4] = {32, 0x142, 576, 0x3E};       // menu3: the "now playing" panel (x, y, w, h)
 constexpr int kBarRect[4] = {40, 0x162, 440, 12};      // the progress bar (x, y, w, h)
 bool gInfo = false;   // menu2: the Info toggle (the number column and the file / code line shown)
@@ -296,10 +297,13 @@ void Frontend::remakeJukebox()
     auto fit = [&](std::string s, float h, float w) {   // a text cut to fit w units
         return util::utf8Fit(s, "..", [&](const std::string& t) { return rTextWidth(t, h) <= w; });   // (misc18: by letters)
     };
-    const int pw = std::min(720, cw_ - 40), px = (cw_ - pw) / 2;
+    const bool phone = HOTD_TOUCH != 0;   // (taller rows and buttons; no sound source, info, volumes: Options has them)
+    const int pw = std::min(720, cw_ - (phone ? 250 : 40)), px = (cw_ - pw) / 2;
+    if (phone)
+        gInfo = false;
     Widget* title = rWidget(0, 0, cw_, 40, &Frontend::drawRLabel, "Jukebox");
     title->user = 0xFFF2E6, title->seed = 47;
-    {
+    if (!phone) {
         const std::string label = "Sound: " + t.source;
         const int sw = std::max(120, int(rTextWidth(label, 13.0f)) + 30);
         Widget* src = rStripButton(px + pw - sw, 8, sw, 22, label,
@@ -323,11 +327,11 @@ void Frontend::remakeJukebox()
     remakeTabs_ = n, rTabCur_ = t.tab;
     rTabFn_ = [act](int i) { act(kJbTab + i); };
     // the panel: the list's page, ten rows, the chosen one on a red bar, the one playing marked; the page arrows
-    const int py = 76, rowH = 20, ph = 10 * rowH + 34;
+    const int py = 76, rowH = phone ? 38 : 20, ph = kRows * rowH + 34;
     rPage_[0] = px, rPage_[1] = py, rPage_[2] = pw, rPage_[3] = ph, rPage_[4] = 9;
     const int count = int(t.rows.size()), pages = std::max(1, (count + kRows - 1) / kRows);
     const int page = std::clamp(t.selected / kRows, 0, pages - 1);
-    const int rx = px + 40, rw = pw - 80;
+    const int rx = px + (phone ? 24 : 40), rw = pw - (phone ? 48 : 80);
     for (int r = 0; r < kRows; ++r) {
         const int i = page * kRows + r;
         if (i >= count)
@@ -352,7 +356,8 @@ void Frontend::remakeJukebox()
     }
     if (pages > 1)
         for (int d = 0; d < 2; ++d) {
-            Widget* a = rWidget(d ? px + pw - 36 : px + 8, py + 10 + 4 * rowH, 28, 28, &Frontend::drawRSide);
+            Widget* a = phone ? rWidget(d ? px + pw + 4 : px - 64, py + ph / 2 - 40, 60, 80, &Frontend::drawRSide)
+                              : rWidget(d ? px + pw - 36 : px + 8, py + 10 + 4 * rowH, 28, 28, &Frontend::drawRSide);
             a->user = d;
             a->help = d ? "The next page (Page Down)" : "The page before (Page Up)";
             setHandlers(a, [act, d](Widget&) { act(d ? kJbPageDown : kJbPageUp); }, &Frontend::hitRect);
@@ -388,38 +393,42 @@ void Frontend::remakeJukebox()
     Widget* box = rWidget(px, by, pw, bh, &Frontend::drawRBox);   // (added after its texts: drawn under them)
     box->seed = 67;
     // the buttons: Previous, Play, Stop, Next, the mode, Info
-    const int y1 = by + bh + 7, gap = 8, bw = (pw - 5 * gap) / 6;
+    const int y1 = by + bh + 7, gap = 8, bw = (pw - (phone ? 4 : 5) * gap) / (phone ? 5 : 6);
     struct Button { std::string label, help; int action; };
     const Button buttons[5] = {
         {"<<", "Previous (P; pad: LB)", kJbPrev},
-        {"Play", "Play (Enter; pad: A)", kJbPlay},
+        {phone ? "Play Song" : "Play", "Play (Enter; pad: A)", kJbPlay},
         {"Stop", "Stop (S; pad: X)", kJbStop},
         {">>", "Next (N; pad: RB)", kJbNext},
         {t.mode, "Once, Loop one, Loop all, Shuffle (L; pad: Y)", kJbMode},
     };
     for (int c = 0; c < 5; ++c) {
         const int a = buttons[c].action;
-        rStripButton(px + c * (bw + gap), y1, bw, 22, buttons[c].label, buttons[c].help, [act, a]() { act(a); }, 820 + c * 5);
+        rStripButton(px + c * (bw + gap), y1, bw, phone ? 40 : 22, buttons[c].label, phone ? std::string() : buttons[c].help, [act, a]() { act(a); }, 820 + c * 5);
     }
-    rStripButton(px + 5 * (bw + gap), y1, bw, 22, gInfo ? "Info: On" : "Info", "Show the file, codes and numbers", [this]() {
-        gInfo = !gInfo;
-        screenJukebox();
-    }, 850);
-    // the volumes (the game's Music / Sound Effects settings) and Exit
-    const int y2 = y1 + 28, vw = 118, sw = 26, groupW = 2 * (sw + vw + sw) + 16 + 12 + 110;
-    int vx = px + (pw - groupW) / 2;
-    auto volume = [&](const std::string& name, int v, int down, int up, int seed) {
-        rStripButton(vx, y2, sw, 22, "-", name + " volume down (- key)", [act, down]() { act(down); }, seed);
-        Widget* l = rWidget(vx + sw, y2 + 5, vw, 13, &Frontend::drawRText, name + " " + std::to_string(v) + "%");
-        l->user = 0xE2DAD2, l->id = 1, l->seed = seed + 1;
-        rStripButton(vx + sw + vw, y2, sw, 22, "+", name + " volume up (+ key)", [act, up]() { act(up); }, seed + 2);
-        vx += sw + vw + sw + 16;
-    };
-    volume("Music", t.musicVolume, kJbMusicDown, kJbMusicUp, 860);
-    volume("Effects", t.sfxVolume, kJbSfxDown, kJbSfxUp, 870);
-    rStripButton(vx - 4, y2, 110, 22, "Exit", "Back to the main menu (Escape)", [act]() { act(kJbExit); }, 300);
-    rPanel_[0] = px, rPanel_[1] = 0, rPanel_[2] = pw, rPanel_[3] = y2 + 22;   // (the prompts: a row when they would meet)
-    rHelp_[1] = y2 + 28;
+    int panelEnd = y1 + 40;
+    if (!phone) {
+        rStripButton(px + 5 * (bw + gap), y1, bw, 22, gInfo ? "Info: On" : "Info", "Show the file, codes and numbers", [this]() {
+            gInfo = !gInfo;
+            screenJukebox();
+        }, 850);
+        // the volumes (the game's Music / Sound Effects settings) and Exit
+        const int y2 = y1 + 28, vw = 118, sw = 26, groupW = 2 * (sw + vw + sw) + 16 + 12 + 110;
+        int vx = px + (pw - groupW) / 2;
+        auto volume = [&](const std::string& name, int v, int down, int up, int seed) {
+            rStripButton(vx, y2, sw, 22, "-", name + " volume down (- key)", [act, down]() { act(down); }, seed);
+            Widget* l = rWidget(vx + sw, y2 + 5, vw, 13, &Frontend::drawRText, name + " " + std::to_string(v) + "%");
+            l->user = 0xE2DAD2, l->id = 1, l->seed = seed + 1;
+            rStripButton(vx + sw + vw, y2, sw, 22, "+", name + " volume up (+ key)", [act, up]() { act(up); }, seed + 2);
+            vx += sw + vw + sw + 16;
+        };
+        volume("Music", t.musicVolume, kJbMusicDown, kJbMusicUp, 860);
+        volume("Effects", t.sfxVolume, kJbSfxDown, kJbSfxUp, 870);
+        rStripButton(vx - 4, y2, 110, 22, "Exit", "Back to the main menu (Escape)", [act]() { act(kJbExit); }, 300);
+        panelEnd = y2 + 22;
+    }
+    rPanel_[0] = px, rPanel_[1] = 0, rPanel_[2] = pw, rPanel_[3] = panelEnd;   // (the prompts: a row when they would meet)
+    rHelp_[1] = phone ? 4000 : panelEnd + 6;
     remakePrompts(root_, n > 1, [act]() { act(kJbExit); });
     // the texts this page shows (refreshJukebox)
     jukeboxSig_ = jukeboxSigOf(t);

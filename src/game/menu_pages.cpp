@@ -75,6 +75,9 @@ static void phoneRows(std::vector<Frontend::Extra>& r)
         "CRT Settings", "Crosshairs",
         // Audio / Gameplay (Auto Reload is on the Controls page)
         "Sound Chip", "Edge Reload", "Cut-scene Crosshairs", "PC Start-up Screens",
+        // each setting in one place on a phone: the lives and Free Play are on the first tab (Game), Sonic Mode is on
+        // More Modes; the language is always Portuguese (so no Spanish voices either)
+        "Starting Lives", "Max Lives", "Free Play", "Sonic Mode", "Voice",
         // Advanced
         "Music Numbering", "Trailer Mode", "Teammate Crosshair Flashes", "4P Boss Hit Points", "4P Enemy Toughness",
         // Mods (their folder is inside the app), System (an app is updated by installing the new one)
@@ -1328,10 +1331,11 @@ std::vector<X> menuModRows(LaunchConfig& c, const std::vector<ModPack>& mods, st
                          setOrder(l);
                      },
                      about(mp)});
-        r.back().raw = true;   // (a mod's own name: not translated)
+        r.back().raw = !HOTD_TOUCH;   // (a mod's own name: not translated; the phone's two built-in ones are)
         // leftovers (user: "the mod settings need a better experience"): who made it and its version under its name
         // (grey: no action; its help line: the mod's description)
-        if (!mp.author.empty() || !mp.version.empty()) {
+        // (the phone: the mods' names alone, no "built-in mod, by ..." rows)
+        if (!HOTD_TOUCH && (!mp.author.empty() || !mp.version.empty())) {
             const std::string by = std::string(mp.type == "textures" ? (modelPackOnly(mp) ? "  Model pack" : "  Texture pack")
                                                : mp.type == "splash" ? "  Splash screen" : "  Built-in mod") +   // (menu141)
                                    (mp.author.empty() ? std::string() : ", by " + (mp.author.size() > 18 ? util::utf8Head(mp.author, 17) + "." : mp.author));
@@ -1340,7 +1344,7 @@ std::vector<X> menuModRows(LaunchConfig& c, const std::vector<ModPack>& mods, st
         }
         if (!mp.settings.empty())
             r.push_back({"  Settings", []() { return page("Open"); }, [openSettings, id]() { if (openSettings) openSettings(id); },
-                         "This mod's own settings (saved on this PC)"});
+                         HOTD_TOUCH ? "This mod's own settings" : "This mod's own settings (saved on this PC)"});
         if (i > 0 && mp.type == "textures" && packs > 1)   // (the load order matters for the texture packs only)
             r.push_back({"  Move Up", [&c, &mods, id, at]() {
                              const auto l = modOrder(c, mods);
@@ -1356,7 +1360,7 @@ std::vector<X> menuModRows(LaunchConfig& c, const std::vector<ModPack>& mods, st
                          },
                          "Move this mod up the load order: the first texture pack's pictures win"});
     }
-    if (order.size() <= 1)
+    if (!HOTD_TOUCH && order.size() <= 1)
         r.push_back({"More Mods", []() { return std::string("data\\mods"); }, nullptr,
                      "Mods go in the data\\mods folder; how to make one: docs/modding.md"});
     return r;
@@ -1448,7 +1452,7 @@ std::vector<X> menuModSettingRows(LaunchConfig& c, const ModPack& mod, std::func
                          if (changed) changed();
                      },
                      mod.description.empty() ? mod.name : mod.description});
-        r.back().raw = true;
+        r.back().raw = !HOTD_TOUCH;
     }
     for (const ModSetting& st : mod.settings) {
         const std::string key = id + "." + st.key;

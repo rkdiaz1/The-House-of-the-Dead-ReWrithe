@@ -59,6 +59,11 @@ float creatureBloodHue(uint32_t body);
 // body is drawn in them, cycles like the game's own green blood recolours it, as the user asked)
 bool creatureBloodKeepsRows(uint32_t body);
 
+// Role Swap: the rescued researchers are drawn with zombies' bodies and the zombies with researchers' (it looks as if
+// you save zombies and shoot researchers). Draws only (Runtime::role_swap): sounds, scores and hits are the game's own
+struct RoleSwapSettings { bool on = false; };
+RoleSwapSettings& roleSwapSettings();
+
 struct BigHeadSettings {
     bool on = false;
     float scale = 2.0f;      // the heads' size (1.5x, 2x, 3x)

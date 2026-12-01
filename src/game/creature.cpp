@@ -9,7 +9,9 @@
 // 4 x ((48 J + 0x7F) >> 5) bytes, J = the type's joint count 0xC73C0[type].
 #include "game/runtime.h"
 
+#include "assets/arcade_categories.h"
 #include "assets/arcade_loader.h"
+#include "game/cosmods.h"
 
 #include <algorithm>
 #include <array>
@@ -1300,6 +1302,90 @@ void Runtime::actor_swap(size_t nDraw, size_t nSkin)
         if (i >= nSkin || !mine(skinDraws[i].body))
             skinDraws[w++] = skinDraws[i];
     skinDraws.resize(w);
+    drawList.insert(drawList.end(), dOut.begin(), dOut.end());
+    skinDraws.insert(skinDraws.end(), sOut.begin(), sOut.end());
+}
+
+void Runtime::role_swap()
+{
+    // the researchers (men, women) and the humans whose looks the swap borrows; the zombies tried for a researcher
+    static const int kResearchers[] = {17, 19, 20, 21, 22, 23, 25, 26, 27, 49};
+    static const int kAsZombie[] = {11, 28, 29, 3};   // Sam, Neil, Cyril, Ebitan A: drawn right with area 1's textures
+    static const int kAsResearcher[] = {17, 21};      // two researchers of area 1
+    static constexpr int kArea = 1;
+    static constexpr const char* kRows = "5:66 7:81 9:28 11:61";   // area 1's colour rows of these six (galleryLook)
+    const int chapter = mem.at<int8_t>(G::chapter);
+    if (!roleSwapSettings().on || chapter < 0 || chapter > 3) {
+        if (!roleSwapTypes.empty()) {
+            for (const uint32_t m : roleSwapModels_)
+                actorAreas.erase(m);
+            roleSwapModels_.clear();
+            roleSwapTypes.clear();
+            actorAreaRows.erase(kArea);
+        }
+        return;
+    }
+    if (roleSwapTypes.empty()) {
+        std::function<void(uint32_t, int)> walk = [&](uint32_t part, int depth) {
+            if (part == 0 || depth > 16)
+                return;
+            if (const uint32_t m = mem.u32(part); m != 0)
+                for (uint32_t k = 0; k < 5; ++k)   // (the damage variants follow the model)
+                    roleSwapModels_.push_back(m + k);
+            const int32_t n = mem.at<int32_t>(part + 0x18);
+            for (int32_t i = 0; i >= 0 && i < n && n <= 32; ++i)
+                walk(mem.u32(part + 0x1C + 4 * uint32_t(i)), depth + 1);
+        };
+        auto borrow = [&](int type) {
+            roleSwapTypes.insert(type);
+            const uint32_t h = mem.u32(G::creature_type_headers + 4 * uint32_t(type));
+            const int32_t n = h ? mem.at<int32_t>(h + 0x18) : 0;
+            for (int32_t i = 0; i >= 0 && i < n && n <= 32; ++i)
+                walk(mem.u32(h + 0x1C + 4 * uint32_t(i)), 1);
+        };
+        for (const int t : kAsZombie)
+            borrow(t);
+        for (const int t : kAsResearcher)
+            borrow(t);
+    }
+    // (set again each frame: the other users of actorAreas clear it when they change theirs)
+    for (const uint32_t m : roleSwapModels_)
+        actorAreas[m] = kArea;
+    actorAreaRows[kArea] = kRows;
+
+    const size_t nDraw = drawList.size(), nSkin = skinDraws.size();
+    std::vector<DrawModel> dOut;
+    std::vector<SkinDraw> sOut;
+    std::set<uint32_t> seen, swapped;
+    for (size_t i = 0; i < nDraw; ++i) {
+        const uint32_t body = drawList[i].body;
+        if (body == 0 || !seen.insert(body).second || !mem.mapped(body) || !mem.mapped(body + 0x100))
+            continue;
+        const int from = mem.at<int16_t>(body + 0xCC);
+        if (from < 0 || from >= 94)
+            continue;
+        const bool researcher = std::find(std::begin(kResearchers), std::end(kResearchers), from) != std::end(kResearchers);
+        if (!researcher && CreatureCategories::ofType(from) != Category::Zombies)
+            continue;
+        const int* list = researcher ? kAsZombie : kAsResearcher;
+        const int n = researcher ? int(std::size(kAsZombie)) : int(std::size(kAsResearcher));
+        const int first = int(((body >> 4) * 2654435761u) >> 24) % n;   // the same look for a body's whole life
+        for (int k = 0; k < n; ++k) {
+            const int to = list[(first + k) % n];
+            // (a creature whose skeleton differs, dogs and the like, keeps its own look)
+            const std::map<uint32_t, uint32_t>& map = coop4_part_map(from, to);
+            if (map.empty())
+                continue;
+            actor_dress(body, from, to, map, nDraw, nSkin, dOut, sOut);
+            swapped.insert(body);
+            break;
+        }
+    }
+    if (swapped.empty())
+        return;
+    auto gone = [&](uint32_t b) { return b != 0 && swapped.count(b) != 0; };
+    drawList.erase(std::remove_if(drawList.begin(), drawList.end(), [&](const DrawModel& d) { return gone(d.body); }), drawList.end());
+    skinDraws.erase(std::remove_if(skinDraws.begin(), skinDraws.end(), [&](const SkinDraw& s) { return gone(s.body); }), skinDraws.end());
     drawList.insert(drawList.end(), dOut.begin(), dOut.end());
     skinDraws.insert(skinDraws.end(), sOut.begin(), sOut.end());
 }

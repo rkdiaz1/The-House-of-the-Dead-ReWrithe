@@ -62,6 +62,8 @@ sdlso="$(find "$out/native" -name libSDL3.so | head -1)"
 
 # the game's own data/ (fonts, menu pictures, translations), listed for util/android_app.cpp
 cp -R "$root/data" "$stage/assets/data"
+# the phone version is in Brazilian Portuguese alone
+find "$stage/assets/data/lang" -name '*.txt' ! -name 'pt.txt' -delete
 (cd "$stage/assets" && find data -type f | LC_ALL=C sort > data_index.txt)
 cp "$root/LICENSE" "$stage/assets/licenses/LICENSE.txt"
 cp "$root/NOTICE.md" "$stage/assets/licenses/NOTICE.md"

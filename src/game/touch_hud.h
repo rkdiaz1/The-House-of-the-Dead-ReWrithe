@@ -8,6 +8,8 @@ namespace hotd::game {
 
 // the pistol button; pressed: lit for a moment after a touch
 void drawReloadButton(const hotd::touch::Button& b, bool pressed, int ww, int wh);
+// the pause button: faint, the game seen through it
+void drawPauseButton(const hotd::touch::Button& b, int ww, int wh);
 // the keyboard, see-through so the game shows behind it; pressed: the key lit (-1 none)
 void drawTouchKeyboard(const hotd::touch::Keyboard& kb, int pressed, int ww, int wh);
 

@@ -223,6 +223,12 @@ BigHeadSettings& bigHeadSettings()
     return s;
 }
 
+RoleSwapSettings& roleSwapSettings()
+{
+    static RoleSwapSettings s;
+    return s;
+}
+
 void bigHeadConfigure(bool on, const std::map<std::string, std::string>& values)
 {
     BigHeadSettings s;

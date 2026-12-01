@@ -151,6 +151,9 @@ inline Button reloadButton(float ww, float wh, bool rightSide)
     return {rightSide ? ww - in : in, wh * 0.62f, r};
 }
 
+// Play's pause button: small, at the middle of the top edge (every game mode; the arcade draws nothing to tap there)
+inline Button pauseButton(float ww, float wh) { return {ww * 0.5f, wh * 0.062f, wh * 0.042f}; }
+
 // The Typing of the Dead 0's own keyboard: only the keys its words use, along the bottom of the screen. A row of
 // digits is added only while a word on the screen needs one (the letters never move: the rows hang from the bottom).
 struct Key {

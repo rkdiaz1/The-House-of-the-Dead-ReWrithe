@@ -27,3 +27,6 @@ Code: `src/util/touch_ui.h` (gesture rules, test `tests/touch_ui_test.cpp`), `to
 - Phone menus: no second Back button on the main menu panels, no wordmark under the logo; the Gallery, Jukebox and score tables have large controls (the Gallery without Cut-scenes, blood / damage panels and layouts); The Typing of the Dead has Play and one Practice.
 - The app icon is this port's own drawing (a house in a crosshair). The reload button is our own pixel art.
 - One player only: no PRESS START for a second seat, and the character select shows one large character.
+- Brazilian Portuguese only (the APK carries no other language file). No System tab, and each setting is in one place: lives, continues and Free Play on the first tab; volumes on Audio; Auto Reload on Controls; blood color on Gameplay.
+- Mods: Big Head and Role Swap (rescued researchers and humanoid zombies trade looks; drawing only). The other sample mods are neither listed nor applied.
+- A faint pause button at the middle of the top edge during play.

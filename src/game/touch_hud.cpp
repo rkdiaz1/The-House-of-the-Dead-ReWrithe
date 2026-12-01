@@ -140,6 +140,35 @@ void drawReloadButton(const hotd::touch::Button& b, bool pressed, int ww, int wh
     layer.ov.drawAt(ww, wh, b.x, b.y);
 }
 
+void drawPauseButton(const hotd::touch::Button& b, int ww, int wh)
+{
+    static Layer layer;
+    if (b.r < 8.0f || !layer.init())
+        return;
+    const int d = int(b.r * 2.0f) + 1;
+    const std::string key = std::to_string(d);
+    if (key != layer.key) {
+        Picture p(d, d);
+        const float c = float(d) * 0.5f;
+        for (int y = 0; y < d; ++y)
+            for (int x = 0; x < d; ++x) {
+                const float dx = float(x) + 0.5f - c, dy = float(y) + 0.5f - c, r = std::sqrt(dx * dx + dy * dy);
+                if (r > b.r)
+                    continue;
+                const bool bar = std::fabs(std::fabs(dx) - b.r * 0.22f) <= b.r * 0.11f && std::fabs(dy) <= b.r * 0.43f;
+                if (bar)
+                    p.blend(x, y, 240, 235, 225, 150);
+                else if (r > b.r - std::max(2.0f, b.r * 0.07f))
+                    p.blend(x, y, 230, 222, 210, 80);
+                else
+                    p.blend(x, y, 8, 6, 10, 65);
+            }
+        layer.ov.setImage(p.px, d, d);
+        layer.key = key;
+    }
+    layer.ov.drawAt(ww, wh, b.x, b.y);
+}
+
 void drawTouchKeyboard(const hotd::touch::Keyboard& kb, int pressed, int ww, int wh)
 {
     static Layer board, lit;

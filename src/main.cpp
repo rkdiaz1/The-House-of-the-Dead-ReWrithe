@@ -1257,8 +1257,10 @@ static struct {
     int pressed = -1;
     uint64_t pressedAt = 0;
     std::vector<int64_t> fingers;   // fingers that began on the keyboard: the keyboard's until they lift
+    bool passMisses = false;        // (Practice: a touch beside the keys goes on to the page, whose Back is down there)
 } gTouchKeys;
 static hotd::touch::Button gReloadButton;   // r 0: not shown
+static hotd::touch::Button gPauseButton;    // r 0: not shown
 static uint64_t gReloadPressedAt = 0;
 static int gReloadW = 0, gReloadH = 0;   // the window it was laid out in
 // a character as the keyboard sends it (totdEvent and the Practice take SDL's text events)
@@ -1304,8 +1306,10 @@ static bool touchKeyboardTake(const SDL_Event& e, SDL_Window* window, float w, f
         const float px = e.tfinger.x * w, py = e.tfinger.y * h;
         if (!gTouchKeys.kb.covers(py))
             return false;
-        gTouchKeys.fingers.push_back(f);
         const int k = gTouchKeys.kb.at(px, py);
+        if (k < 0 && gTouchKeys.passMisses)
+            return false;
+        gTouchKeys.fingers.push_back(f);
         if (k >= 0) {
             gTouchKeys.pressed = k;
             gTouchKeys.pressedAt = SDL_GetTicks();
@@ -2353,7 +2357,8 @@ static bool totdEvent(const SDL_Event& e)
         // threw the word away). Escape with a lock drops it (1, the default)
         const int drop = gTyping->dropKeys();   // (totdpacks: No Backspace: none)
         if (!chord && e.type == SDL_EVENT_KEY_DOWN && gTyping->locked() &&
-            ((k == SDLK_ESCAPE && drop >= 1) || (k == SDLK_BACKSPACE && drop >= 2))) {
+            ((k == SDLK_ESCAPE && drop >= 1 && !HOTD_TOUCH) ||   // (the phone: Back and the pause button pause)
+             (k == SDLK_BACKSPACE && drop >= 2))) {
             gTyping->cancel();
             return true;
         }
@@ -6067,6 +6072,8 @@ int main(int argc, char* argv[])
                 cfg.language = pick;
                 SDL_Log("language: %s (Windows' UI language; Options > System > Language changes it)", pick.c_str());
             }
+        if (HOTD_TOUCH)   // (the phone version is in Brazilian Portuguese: no other language, no Language page)
+            cfg.language = "pt";
         const std::string want = !langOpt.empty() ? langOpt : !langCheckCode.empty() ? langCheckCode : cfg.language;
         std::string err;
         if (!want.empty() && want != "en" && !lang::set(want, &err))
@@ -6151,6 +6158,8 @@ int main(int argc, char* argv[])
         game::rainbowBloodConfigure(rainbowOn, rainbowValues);
         const bool bigHeadOn = codeMod("bighead", bigHeadValues);
         game::bigHeadConfigure(bigHeadOn, bigHeadValues);
+        std::map<std::string, std::string> roleSwapValues;
+        game::roleSwapSettings().on = codeMod("roleswap", roleSwapValues);
         std::map<std::string, std::string> hermitHeadValues;   // (the Hermit Fly Head Mod, user 2026-11-09)
         game::hermitHeadConfigure(codeMod("hermithead", hermitHeadValues), hermitHeadValues);
         game::magicianAfterimageConfigure(rainbowOn, rainbowValues);   // (GitHub #54: the Magician's afterimages, Rainbow Blood's)
@@ -10009,6 +10018,7 @@ int main(int argc, char* argv[])
 #if HOTD_TOUCH
         touchKeyboardSet(nullptr, 0, 0);
         gReloadButton = {};
+        gPauseButton = {};
 #endif
         gPhoto.leave();    // (photomode: never carried into the menus or the next game)
         audio.silence();   // Esc to the main menu: the game's music and sounds end there (user, 2026-10-16)
@@ -12365,6 +12375,7 @@ int main(int argc, char* argv[])
                     gTotdDrill = false;
 #if HOTD_TOUCH
                     touchKeyboardSet(nullptr, 0, 0);
+                    gTouchKeys.passMisses = false;
 #endif
                     SDL_StopTextInput(window);
                     if (gTyping) {
@@ -13803,7 +13814,8 @@ int main(int argc, char* argv[])
                 fe.screenExtras();
             };
             for (int k = 0; k < game::kMenuCategories; ++k)
-                fe.tabs.push_back(game::menuCategoryName(k));
+                if (!(HOTD_TOUCH && k == game::kCatSystem))   // (a phone: nothing left on System; it is the last)
+                    fe.tabs.push_back(game::menuCategoryName(k));
             fe.onTab = [&](int k) { openCategory(k); };
             fe.onCoop = [&]() { coopPage(); };
             // playerpick: the players' quick choice before a local game (screen 22): the last one from launcher.ini
@@ -14674,7 +14686,8 @@ int main(int argc, char* argv[])
                     !(e.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI))) {
                     const SDL_Keycode k = e.key.key;
                     if (e.type == SDL_EVENT_KEY_DOWN && k == SDLK_ESCAPE) {
-                        if (gTyping->locked() && gTyping->config().dropLockKeys >= 1) gTyping->cancel();
+                        // (the phone's Back leaves at once: it has no key to drop a word with)
+                        if (!HOTD_TOUCH && gTyping->locked() && gTyping->config().dropLockKeys >= 1) gTyping->cancel();
                         else if (gTotdDrillEnd) gTotdDrillEnd();
                         continue;
                     }
@@ -15814,6 +15827,7 @@ int main(int argc, char* argv[])
                 static game::TypingHud drillHud;
 #if HOTD_TOUCH
                 touchKeyboardSet(gTyping.get(), ww, wh);
+                gTouchKeys.passMisses = true;
 #endif
                 drillHud.drawDrill(*gTyping, ww, wh);
 #if HOTD_TOUCH
@@ -17022,9 +17036,21 @@ int main(int argc, char* argv[])
                 continue;
             }
 #if HOTD_TOUCH
-            // in play: every finger put down shoots where it touched (no buttons on the screen)
+            // in play: every finger put down shoots where it touched (but on the pause and reload buttons)
             if (touchScreenEvent(e) && !feAttract) {
-                if (e.type == SDL_EVENT_FINGER_MOTION) {
+                if (e.type == SDL_EVENT_FINGER_DOWN && !paused &&
+                    gPauseButton.hit(e.tfinger.x * float(gReloadW), e.tfinger.y * float(gReloadH))) {
+                    gPauseButton = {};
+                    for (const bool down : {true, false}) {   // as the phone's Back: touchPoll makes it Escape
+                        SDL_Event k{};
+                        k.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+                        k.key.windowID = SDL_GetWindowID(window);
+                        k.key.scancode = SDL_SCANCODE_AC_BACK;
+                        k.key.key = SDLK_AC_BACK;
+                        k.key.down = down;
+                        SDL_PushEvent(&k);
+                    }
+                } else if (e.type == SDL_EVENT_FINGER_MOTION) {
                     // the newest finger drags the crosshair (Survival's held SMG), once its own shot has been taken
                     Gun& g = guns[playerOf(SDL_TOUCH_MOUSEID)];
                     if (!paused && e.tfinger.fingerID == touchAimFinger && touchShots.empty() && !g.trigger) {
@@ -18341,6 +18367,13 @@ int main(int argc, char* argv[])
             {   // the phone's controls: the typing keyboard, or the reload button while Auto Reload is off
                 touchKeyboardDraw(ww, wh);
                 gReloadButton = {};
+                gPauseButton = {};
+                // every game mode, cut-scenes too (not online: no pause button there)
+                if (!gNet && !feAttract && !paused && !pause.paused() && !gScene.active() && !gPhoto.on && !trailerNow) {
+                    gPauseButton = hotd::touch::pauseButton(float(ww), float(wh));
+                    gReloadW = ww, gReloadH = wh;
+                    game::drawPauseButton(gPauseButton, ww, wh);
+                }
                 const bool playing = !gNet && !gTotd && !feAttract && !paused && !pause.paused() && !gScene.active() &&
                                      !gPhoto.on && !trailerNow && game::Typing::inPlay(rt);
                 if (playing && !cfg.autoReload) {

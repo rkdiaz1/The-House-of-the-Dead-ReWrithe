@@ -2,6 +2,7 @@
 
 #include "assets/model_import.h"
 #include "util/png.h"
+#include "util/touch_ui.h"
 #include "util/png_read.h"
 
 #include <algorithm>
@@ -503,6 +504,10 @@ static ModPack builtinCosmetic(const std::string& type)
         p.id = "hermit-head";
         p.name = "Hermit Fly Head Mod";
         p.description = "The Hermit (the Chapter 3 boss) wears the game's own unused second head, with two big glowing red eyes (arcade models only; visual only)";
+    } else if (type == "roleswap") {
+        p.id = "role-swap";
+        p.name = "Role Swap";
+        p.description = "The researchers you rescue look like zombies, and the zombies look like researchers (visual only)";
     } else {
         p.id = "big-head";
         p.name = "Big Head";
@@ -532,11 +537,17 @@ std::vector<ModPack> findMods(const std::vector<std::string>& roots)
     bool added = false;
     if (std::none_of(all.begin(), all.end(), [](const ModPack& p) { return p.type == "ragdoll"; }))
         all.push_back(builtinRagdoll()), added = true;
-    for (const char* t : {"rainbowblood", "bighead", "hermithead"})   // cosmods
+    for (const char* t : {"rainbowblood", "bighead", "hermithead", "roleswap"})   // cosmods
         if (std::none_of(all.begin(), all.end(), [t](const ModPack& p) { return p.type == t; }))
             all.push_back(builtinCosmetic(t)), added = true;
     if (added)
         std::sort(all.begin(), all.end(), [](const ModPack& a, const ModPack& b) { return lower(a.id) < lower(b.id); });
+#if HOTD_TOUCH
+    // the phone version: the two fun ones alone (the others are neither listed nor ever switched on)
+    all.erase(std::remove_if(all.begin(), all.end(),
+                             [](const ModPack& p) { return p.type != "bighead" && p.type != "roleswap"; }),
+              all.end());
+#endif
     return all;
 }
 
@@ -609,7 +620,7 @@ std::vector<ModPack> findModPacks(const std::vector<std::string>& roots)
                         if (p.type == "models" || p.type == "model") p.type = "textures";   // modelpacks: a model pack is a texture pack's kind
                         // (menu141, GitHub #83: splash: a splash screen mod, its splash.png / .jpg: docs/modding.md "Splash screens")
                         if (p.type != "textures" && p.type != "ragdoll" && p.type != "rainbowblood" && p.type != "bighead" &&
-                            p.type != "hermithead" && p.type != "splash")
+                            p.type != "hermithead" && p.type != "roleswap" && p.type != "splash")
                             std::fprintf(stderr, "mods: %s: type = %s: textures, splash, ragdoll, rainbowblood, bighead or hermithead (docs/modding.md)\n",
                                          p.id.c_str(), v.c_str());
                     } else if (k == "default") {

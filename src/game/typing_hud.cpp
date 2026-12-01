@@ -1,5 +1,6 @@
 // The Typing of the Dead 0's HUD (typing_hud.h). Placeholder look: SDL's 8 x 8 debug font, drawn boxes.
 #include "game/typing_hud.h"
+#include "util/touch_ui.h"
 
 #include "game/lang.h"
 
@@ -393,7 +394,7 @@ void TypingHud::drawDrill(const Typing& t, int ww, int wh)
         drillReady_ = drill_.init(err);
     }
     char buf[96];
-    std::snprintf(buf, sizeof buf, "PRACTICE %u / %d   WPM %d   ACCURACY %d%%", std::min<uint32_t>(t.drillShown, uint32_t(t.drillTotal)),
+    std::snprintf(buf, sizeof buf, HOTD_TOUCH ? "TREINO %u / %d   PPM %d   ACERTOS %d%%" : "PRACTICE %u / %d   WPM %d   ACCURACY %d%%", std::min<uint32_t>(t.drillShown, uint32_t(t.drillTotal)),
                   t.drillTotal, int(t.game.wpm() + 0.5f), int(t.game.accuracy() + 0.5f));
     const int ps = std::max(2, scale - 1);
     const std::string key = std::string(buf) + "|" + std::to_string(ps);

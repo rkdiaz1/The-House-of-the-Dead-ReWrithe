@@ -2569,6 +2569,9 @@ std::vector<Frontend::Extra> Frontend::optionsRows()
         "The music's volume (more audio settings: Audio)"};
     std::vector<Extra> r;
     for (int k = 0; k < kOptRows; ++k) {
+        // (a phone: each setting in one place: these are on Controls, Gameplay and Audio)
+        if (HOTD_TOUCH && (k == kOptAutoReload || k == kOptBlood || k == kOptSfx || k == kOptMusic))
+            continue;
         Extra e;
         e.name = label(kLabel[k]);
         e.value = [this, k]() { return optionsValue(k); };
@@ -2661,7 +2664,8 @@ std::vector<Frontend::Extra> Frontend::optionsRows()
         }
     };
     cc.help = "Open the Controls page: each player's input, controllers, keys and buttons, light guns";
-    r.push_back(std::move(cc));
+    if (!HOTD_TOUCH)   // (a phone: the Controls tab is right there)
+        r.push_back(std::move(cc));
     return r;
 }
 

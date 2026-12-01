@@ -1310,12 +1310,12 @@ void Runtime::actor_swap(size_t nDraw, size_t nSkin)
 // Role Swap: the part models of type `from` -> those of type `to`. Unlike coop4_part_map the two part trees may differ
 // (zombies: 18 joints, humans: 20): the parts are paired (game/skeleton_match.h), a part with no partner is not drawn.
 // Empty: not two bodies alike enough (dogs, monkeys, frogs ...)
-const std::map<uint32_t, uint32_t>& Runtime::role_swap_map(int from, int to)
+const Runtime::RoleSwapPlan* Runtime::role_swap_plan(int from, int to)
 {
     const uint64_t key = (uint64_t(uint32_t(from)) << 32) | uint32_t(to);
-    if (auto it = roleSwapMaps_.find(key); it != roleSwapMaps_.end())
-        return it->second;
-    std::map<uint32_t, uint32_t>& out = roleSwapMaps_[key];
+    if (auto it = roleSwapPlans_.find(key); it != roleSwapPlans_.end())
+        return it->second.get();
+    std::unique_ptr<RoleSwapPlan>& slot = roleSwapPlans_[key];
     auto tree = [&](int type) {
         std::function<skel::Node(uint32_t, int, bool)> read = [&](uint32_t data, int depth, bool root) {
             skel::Node n;
@@ -1339,41 +1339,143 @@ const std::map<uint32_t, uint32_t>& Runtime::role_swap_map(int from, int to)
     // (not people-shaped: the dogs, monkeys, Murrers, frogs, spiders, the small Devilons, the leech)
     static const int kNotHuman[] = {0, 1, 6, 7, 8, 9, 40, 48, 55, 73, 79, 80, 81, 89, 90};
     if (std::find(std::begin(kNotHuman), std::end(kNotHuman), from) != std::end(kNotHuman))
-        return out;
-    const skel::Node a = tree(from), b = tree(to);
+        return nullptr;
+    auto plan = std::make_unique<RoleSwapPlan>();
+    plan->src = tree(from);
+    plan->dst = tree(to);
     std::vector<std::pair<const skel::Node*, const skel::Node*>> pairs;
-    skel::match(a, b, pairs);
-    const int na = skel::parts(a), nb = skel::parts(b);
-    if (na < 12 || nb < 12 || int(pairs.size()) * 4 < std::min(na, nb) * 3) {
-        roleSwapRefused_[from] = "T" + std::to_string(from) + " " + std::to_string(pairs.size()) + "/" + std::to_string(na) +
-                                 "/" + std::to_string(nb) + " " + skel::shape(a);
-        return out;
-    }
-    std::map<int, uint32_t>& joints = coop4JointMaps_[key];
-    const uint32_t sa = mem.u32(0x14BA80 + 4 * uint32_t(from)), sb = mem.u32(0x14BA80 + 4 * uint32_t(to));   // shadow models by role
-    std::function<void(const skel::Node&)> hide = [&](const skel::Node& n) {
-        for (const skel::Node& k : n.kids) {
-            if (k.model != 0)
-                out[k.model] = 0;
-            if (sa != 0 && k.role >= 0 && k.role < 32)
-                if (const uint32_t m = mem.u32(sa + 4 * uint32_t(k.role)); m != 0)
-                    out[m] = 0;
-            hide(k);
-        }
-    };
-    hide(a);   // (then the paired ones over it)
-    for (const auto& [x, y] : pairs) {
-        if (x->model != 0)
-            out[x->model] = y->model;
-        joints[x->role] = y->model;
-        if (sa != 0 && sb != 0 && x->role >= 0 && x->role < 32 && y->role >= 0 && y->role < 32)
-            if (const uint32_t m = mem.u32(sa + 4 * uint32_t(x->role)); m != 0)
-                out[m] = mem.u32(sb + 4 * uint32_t(y->role));
-    }
+    skel::match(plan->src, plan->dst, pairs);
+    const int na = skel::parts(plan->src), nb = skel::parts(plan->dst);
+    if (na < 12 || nb < 12 || int(pairs.size()) * 4 < std::min(na, nb) * 3)
+        return nullptr;
+    for (const auto& [x, y] : pairs)
+        plan->srcOf[y] = x;
     if (log)
         log("role swap: type " + std::to_string(from) + " -> " + std::to_string(to) + ": " + std::to_string(pairs.size()) + " of " +
             std::to_string(na) + " / " + std::to_string(nb) + " parts paired");
-    return out;
+    slot = std::move(plan);
+    return slot.get();
+}
+
+bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, size_t nDraw, size_t nSkin,
+                              std::vector<DrawModel>& dOut, std::vector<SkinDraw>& sOut)
+{
+    // the body's parts by joint
+    std::map<int, uint32_t> byRole;
+    std::function<void(uint32_t, int)> walk = [&](uint32_t part, int depth) {
+        const int32_t k = mem.at<int32_t>(part + 0x34);
+        if (depth > 16 || k < 0 || k > 32)
+            return;
+        for (int32_t i = 0; i < k; ++i)
+            if (const uint32_t ch = mem.u32(mem.u32(part + 0x24) + 4 * uint32_t(i)); ch != 0) {
+                byRole.emplace(mem.at<int32_t>(ch + 0x38), ch);
+                walk(ch, depth + 1);
+            }
+    };
+    if (const uint32_t root = mem.u32(body + 0xC8); root != 0)
+        walk(root, 1);
+    std::map<int, const skel::Node*> srcByRole;
+    for (const auto& [y, x] : plan.srcOf)
+        srcByRole[x->role] = x;
+    // each part's own draw (its model or a damaged form of it; else the first one its hook made)
+    std::map<uint32_t, size_t> own;
+    for (const auto& [role, part] : byRole) {
+        const uint32_t now = mem.u32(part);
+        const auto it = srcByRole.find(role);
+        const uint32_t base = it != srcByRole.end() ? it->second->model : now;
+        size_t first = SIZE_MAX, exact = SIZE_MAX;
+        for (size_t i = 0; i < nDraw && i < drawList.size() && exact == SIZE_MAX; ++i) {
+            const DrawModel& d = drawList[i];
+            if (d.body != body || d.part != part || d.shadow)
+                continue;
+            if (first == SIZE_MAX)
+                first = i;
+            if (d.model == now || (d.model >= base && d.model < base + 5))
+                exact = i;
+        }
+        if (const size_t i = exact != SIZE_MAX ? exact : first; i != SIZE_MAX)
+            own[part] = i;
+    }
+    float lift[3] = {};
+    const std::vector<skel::Placed> placed = skel::retarget(
+        plan.dst, plan.srcOf,
+        [&](int role, skel::Drawn& out) {
+            const auto p = byRole.find(role);
+            if (p == byRole.end())
+                return false;
+            const auto d = own.find(p->second);
+            if (d == own.end())
+                return false;
+            for (uint32_t k = 0; k < 12; ++k)
+                out.parent[k] = mem.f32(p->second + 0x7C + 4 * k);   // (part_draw keeps the matrix it hung from)
+            std::memcpy(out.m, drawList[d->second].m, sizeof out.m);
+            for (uint32_t k = 0; k < 3; ++k)
+                out.off[k] = mem.f32(p->second + 4 + 4 * k);
+            return true;
+        },
+        lift);
+    if (placed.empty())
+        return false;
+    const uint32_t shadows = mem.u32(0x14BA80 + 4 * uint32_t(to));   // shadow models by joint
+    const float *chest = nullptr, *hips = nullptr;
+    std::map<uint32_t, std::array<float, 3>> moved;   // a followed part -> how far its place went
+    for (const skel::Placed& p : placed) {
+        const auto sp = byRole.find(p.role);
+        if (sp == byRole.end() || !own.count(sp->second))
+            continue;
+        const DrawModel& d = drawList[own[sp->second]];
+        DrawModel c = d;
+        c.model = p.node->model;
+        std::memcpy(c.m, p.m, sizeof c.m);
+        dOut.push_back(c);
+        if (p.node->cls == 8 && !chest)
+            chest = p.m;
+        if (p.node->cls == 9 && !hips)
+            hips = p.m;
+        if (p.paired)
+            moved[sp->second] = {p.m[9] - d.m[9], p.m[10] - d.m[10], p.m[11] - d.m[11]};
+    }
+    // shadows of the followed parts, and what else the hooks drew with them (held things): moved along
+    for (size_t i = 0; i < nDraw && i < drawList.size(); ++i) {
+        const DrawModel& d = drawList[i];
+        if (d.body != body)
+            continue;
+        const auto m = moved.find(d.part);
+        const bool isOwn = !d.shadow && own.count(d.part) && own[d.part] == i;
+        if (isOwn)
+            continue;
+        DrawModel c = d;
+        for (int k = 0; k < 3; ++k)
+            c.m[9 + k] += m != moved.end() ? m->second[size_t(k)] : -lift[k];
+        if (d.shadow) {
+            if (m == moved.end())
+                continue;
+            const skel::Node* y = nullptr;
+            for (const skel::Placed& p : placed)
+                if (p.paired && byRole.count(p.role) && byRole[p.role] == d.part)
+                    y = p.node;
+            if (!y || y->role < 0 || y->role >= 32)
+                continue;
+            c.model = shadows != 0 ? mem.u32(shadows + 4 * uint32_t(y->role)) : y->model;
+            if (c.model == 0)
+                continue;
+        }
+        dOut.push_back(c);
+    }
+    // the belly skin joins the new chest and hips
+    uint16_t flat = 0xFFFF;
+    for (size_t i = 0; i < nSkin && i < skinDraws.size(); ++i)
+        if (skinDraws[i].body == body && skinDraws[i].type != kSophieStrip)
+            flat = skinDraws[i].flat;
+    if (chest && hips && mem.at<int16_t>(kSkinNumbers + 2 * uint32_t(to)) != -1) {
+        SkinDraw c{to, {}, {}};
+        std::memcpy(c.a, chest, sizeof c.a);
+        std::memcpy(c.b, hips, sizeof c.b);
+        c.body = body;
+        c.flat = flat;
+        sOut.push_back(c);
+    }
+    return true;
 }
 
 void Runtime::role_swap()
@@ -1385,9 +1487,6 @@ void Runtime::role_swap()
     static constexpr int kArea = 1;
     static constexpr const char* kRows = "5:66 7:81 9:28 11:61";   // area 1's colour rows of these (galleryLook)
     const int chapter = mem.at<int8_t>(G::chapter);
-    roleSwapReport.clear();
-    if (roleSwapSettings().on && (chapter < 0 || chapter > 3))
-        roleSwapReport = {"MUNDO AO CONTRARIO: PARADO NESTA PARTE " + std::to_string(chapter)};
     if (!roleSwapSettings().on || chapter < 0 || chapter > 3) {
         if (!roleSwapTypes.empty()) {
             for (const uint32_t m : roleSwapModels_)
@@ -1430,7 +1529,6 @@ void Runtime::role_swap()
     std::vector<DrawModel> dOut;
     std::vector<SkinDraw> sOut;
     std::set<uint32_t> seen, swapped;
-    std::string onScreen;
     for (size_t i = 0; i < nDraw; ++i) {
         const uint32_t body = drawList[i].body;
         if (body == 0 || !seen.insert(body).second || !mem.mapped(body) || !mem.mapped(body + 0x100))
@@ -1438,7 +1536,6 @@ void Runtime::role_swap()
         const int from = mem.at<int16_t>(body + 0xCC);
         if (from < 0 || from >= 94)
             continue;
-        onScreen += " " + std::to_string(from);
         const bool researcher = std::find(std::begin(kResearchers), std::end(kResearchers), from) != std::end(kResearchers);
         if (!researcher && CreatureCategories::ofType(from) != Category::Zombies)
             continue;
@@ -1448,19 +1545,13 @@ void Runtime::role_swap()
         for (int k = 0; k < n; ++k) {
             const int to = list[(first + k) % n];
             // (a creature not shaped like a person, dogs and the like, keeps its own look)
-            const std::map<uint32_t, uint32_t>& map = role_swap_map(from, to);
-            if (map.empty())
+            const RoleSwapPlan* plan = role_swap_plan(from, to);
+            if (!plan || !role_swap_dress(body, to, *plan, nDraw, nSkin, dOut, sOut))
                 continue;
-            actor_dress(body, from, to, map, nDraw, nSkin, dOut, sOut);
             swapped.insert(body);
             break;
         }
     }
-    roleSwapReport = {"MUNDO AO CONTRARIO: " + std::to_string(swapped.size()) + " TROCADOS", "TIPOS NA TELA:" + onScreen};
-    int shown = 0;
-    for (const auto& [type, why] : roleSwapRefused_)
-        if (++shown <= 3)
-            roleSwapReport.push_back("SEM TROCA " + why);
     if (swapped.empty())
         return;
     auto gone = [&](uint32_t b) { return b != 0 && swapped.count(b) != 0; };

@@ -18387,6 +18387,18 @@ int main(int argc, char* argv[])
                 }
             }
 #endif
+#if HOTD_TOUCH
+            // the Role Swap mod's report on the pause screen (a screenshot of it shows what the mod is doing)
+            if ((paused || pause.paused()) && !feAttract && game::roleSwapSettings().on) {
+                static Overlay report;
+                static bool reportInit = false;
+                if (!reportInit) { std::string e2; reportInit = report.init(e2); }
+                if (reportInit && !rt.roleSwapReport.empty()) {
+                    report.setText(rt.roleSwapReport, std::max(1, wh / 400));
+                    report.drawAnchored(ww, wh, float(ww) * 0.5f, 6.0f, 0.5f, 0.0f);
+                }
+            }
+#endif
             if (gTrailerNote && SDL_GetTicks() < gTrailerNote + 1000) {
                 static Overlay trailerTag;
                 static bool trailerInit = false;

@@ -741,6 +741,12 @@ public:
     // looks are borrowed (their parts and skins are drawn with area 1's textures: actorAreas, view.cpp)
     std::set<int> roleSwapTypes;
     std::vector<uint32_t> roleSwapModels_;
+    // the pause screen's report (the phone has no log to read): how many were swapped, the types on the screen, and
+    // the shape of a part tree that could not be paired
+    std::vector<std::string> roleSwapReport;
+    std::map<uint64_t, std::map<uint32_t, uint32_t>> roleSwapMaps_;
+    std::map<int, std::string> roleSwapRefused_;
+    const std::map<uint32_t, uint32_t>& role_swap_map(int from, int to);
     void role_swap();
     void actor_swap(size_t nDraw, size_t nSkin);   // players 1 / 2's draws of [0, nDraw) / [0, nSkin)
     // actors2: an actor's own extras and motions (game/creature.cpp): the women (Sophie, the zombie Sophie, the

@@ -428,7 +428,11 @@ struct LaunchConfig {
     bool smooth = true;
     // clipfix: Draw Depth: 0 Depth Buffer (per pixel), 1 Arcade Sort (the Model 2's polygon sort, the default;
     // render/renderer.h DrawDepth). Advanced only (depthopt: no menu row): launcher.ini drawdepth=buffer | sort; --draw-depth
+#if defined(__ANDROID__)
+    int drawDepth = 0;   // phone test: per-pixel depth (the arcade's polygon sort flickered on the S24: windows, edges)
+#else
     int drawDepth = 1;
+#endif
     // online co-op (src/net/online_menu.h): this player's name in the waiting rooms (empty: the Windows user name) and
     // the in-game connection info (0 off, 1 small: the ping in a corner, 2 detailed: the F3 line). launcher.ini
     // netname=, netinfo=

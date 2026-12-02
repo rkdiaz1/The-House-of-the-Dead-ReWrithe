@@ -69,7 +69,7 @@ static void phoneRows(std::vector<Frontend::Extra>& r)
         return;
     static const char* const kHidden[] = {
         // Video
-        "Mixed Models", "PC Renderer", "Widen 2D Screens", "Menu Style", "Live Background", "Display Mode", "Display",
+        "Models", "Mixed Models", "PC Renderer", "Widen 2D Screens", "Menu Style", "Live Background", "Display Mode", "Display",
         "Resolution", "Menu Frame Rate", "Vsync", "Smooth Motion", "VRR (G-Sync / FreeSync)", "Hit Sparks",
         "Gun Muzzle Flash", "Shot Flash Size", "Blood Particles", "Hit Marks", "Transparency", "Renderer", "Menu Gamma",
         "CRT Settings", "Crosshairs",

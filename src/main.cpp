@@ -6073,7 +6073,7 @@ int main(int argc, char* argv[])
                 SDL_Log("language: %s (Windows' UI language; Options > System > Language changes it)", pick.c_str());
             }
         if (HOTD_TOUCH)   // (the phone version is in Brazilian Portuguese: no other language, no Language page)
-            cfg.language = "pt";
+            cfg.language = "pt", cfg.models = 0;   // (and the arcade models alone: no Models row)
         const std::string want = !langOpt.empty() ? langOpt : !langCheckCode.empty() ? langCheckCode : cfg.language;
         std::string err;
         if (!want.empty() && want != "en" && !lang::set(want, &err))

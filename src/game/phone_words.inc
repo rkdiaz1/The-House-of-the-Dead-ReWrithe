@@ -62,6 +62,4 @@
 {"How big the heads are", "How big the heads are", "O tamanho das cabeças"},
 {"Everyone: the people too (Rogan and G in the cut-scenes, Sophie, the researchers)", "Everyone: the people too", "Todos: as pessoas também (Rogan e G nas cenas, Sophie, os pesquisadores)"},
 {"The bosses' heads too", "The bosses' heads too", "As cabeças dos chefes também"},
-{"Role Swap", "Role Swap", "Mundo ao Contrário"},
-{"The researchers you rescue look like zombies, and the zombies look like researchers (visual only)", "The researchers you rescue look like zombies, and the zombies look like researchers", "Você salva zumbis e atira em pesquisadores: os dois trocam de visual (só o visual muda)"},
 {"This mod's own settings", "This mod's own settings", "Os ajustes deste mod"},

@@ -905,7 +905,6 @@ void Runtime::frame_one()
     ending_head_fallback();   // charsel: the PC models: the ending's talking heads (draws only)
     actor_swap(ownDraws, ownSkins);
     part_owner_check();   // charsel: HOTD_PART_CHECK (testing; draws only)
-    role_swap();   // cosmods: the Role Swap mod (game/cosmods.h; draws only; off: nothing)
     bigHeadFrame(*this);   // cosmods: the Big Head mod (game/cosmods.h): the drawn heads scaled (draws only; off: nothing)
     creatureBloodFrame(*this);   // cosmods: Rainbow Blood's creatures (their hues; draws only; off: nothing kept)
     // developer (clips): HOTD_DEV_ROWS_DUMP=frame prints the colour rows then (call row:entry, b = a blood row), and

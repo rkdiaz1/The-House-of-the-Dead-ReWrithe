@@ -6158,8 +6158,6 @@ int main(int argc, char* argv[])
         game::rainbowBloodConfigure(rainbowOn, rainbowValues);
         const bool bigHeadOn = codeMod("bighead", bigHeadValues);
         game::bigHeadConfigure(bigHeadOn, bigHeadValues);
-        std::map<std::string, std::string> roleSwapValues;
-        game::roleSwapSettings().on = codeMod("roleswap", roleSwapValues);
         std::map<std::string, std::string> hermitHeadValues;   // (the Hermit Fly Head Mod, user 2026-11-09)
         game::hermitHeadConfigure(codeMod("hermithead", hermitHeadValues), hermitHeadValues);
         game::magicianAfterimageConfigure(rainbowOn, rainbowValues);   // (GitHub #54: the Magician's afterimages, Rainbow Blood's)

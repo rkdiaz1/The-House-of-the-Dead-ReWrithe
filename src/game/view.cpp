@@ -939,7 +939,7 @@ void GameView::draw(const Runtime& rt, int width, int height, const FrameSnapsho
         prefetchExtra(2, rt);
     // Survival Mode's cut creatures (Runtime::actorAreaLook): their texture areas from Chapter 4's stage, loaded ahead (the
     // first one seen was a 0.6 s frame)
-    if ((!rt.actorAreaLook.empty() || !rt.roleSwapTypes.empty()) && chapter_ != 3 && extraStage_ < 0 && prefetchStage_ < 0)
+    if (!rt.actorAreaLook.empty() && chapter_ != 3 && extraStage_ < 0 && prefetchStage_ < 0)
         prefetchExtra(3, rt);
     float focal = blendItems ? prev->focal + (rt.focal - prev->focal) * alpha : rt.focal;
     if (static const char* fs = std::getenv("HOTD_FOCAL_SCALE"); fs && *fs)   // debugging: zoom the view out / in
@@ -1934,9 +1934,8 @@ void GameView::draw(const Runtime& rt, int width, int height, const FrameSnapsho
         StageData* skinStage = stage_.get();
         int skinSet = -1;
         const auto hasSkin = [&](const StageData* st) { return st && st->models.count(skinKey) != 0; };
-        const bool borrowed = rt.roleSwapTypes.count(sd.type) != 0;   // the Role Swap mod's looks: area 1
-        if (borrowed || (!rt.actorAreas.empty() && (sd.type == 60 || sd.type == 78 || sd.type == 67))) {
-            const int area = borrowed ? 1 : sd.type == 60 ? 11 : sd.type == 67 ? 2 : 12;   // (Runtime::actor_areas_update; pmfix: 67 in area 2 as galfix3 made it)
+        if ((!rt.actorAreas.empty() && (sd.type == 60 || sd.type == 78 || sd.type == 67))) {
+            const int area = sd.type == 60 ? 11 : sd.type == 67 ? 2 : 12;   // (Runtime::actor_areas_update; pmfix: 67 in area 2 as galfix3 made it)
             for (size_t i = 0; i < stage_->textureSets.size(); ++i)
                 if (area == rt.textureArea && stage_->textureSets[i].romArea == area)
                     skinSet = int(i);

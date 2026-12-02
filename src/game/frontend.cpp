@@ -2570,7 +2570,7 @@ std::vector<Frontend::Extra> Frontend::optionsRows()
     std::vector<Extra> r;
     for (int k = 0; k < kOptRows; ++k) {
         // (a phone: each setting in one place: these are on Controls, Gameplay and Audio)
-        if (HOTD_TOUCH && (k == kOptAutoReload || k == kOptBlood || k == kOptSfx || k == kOptMusic))
+        if (HOTD_TOUCH && (k == kOptAutoReload || k == kOptBlood || k == kOptSfx || k == kOptMusic || k == kOptContinues))   // (Continues: PC Mode only)
             continue;
         Extra e;
         e.name = label(kLabel[k]);

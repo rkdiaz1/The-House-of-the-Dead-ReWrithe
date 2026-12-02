@@ -69,12 +69,12 @@ static void phoneRows(std::vector<Frontend::Extra>& r)
         return;
     static const char* const kHidden[] = {
         // Video
-        "Models", "Mixed Models", "PC Renderer", "Widen 2D Screens", "Menu Style", "Live Background", "Display Mode", "Display",
+        "Models", "Aspect", "Mixed Models", "PC Renderer", "Widen 2D Screens", "Menu Style", "Live Background", "Display Mode", "Display",
         "Resolution", "Menu Frame Rate", "Vsync", "Smooth Motion", "VRR (G-Sync / FreeSync)", "Hit Sparks",
         "Gun Muzzle Flash", "Shot Flash Size", "Blood Particles", "Hit Marks", "Transparency", "Renderer", "Menu Gamma",
         "CRT Settings", "Crosshairs",
         // Audio / Gameplay (Auto Reload is on the Controls page)
-        "Sound Chip", "Edge Reload", "Cut-scene Crosshairs", "PC Start-up Screens",
+        "Sound Chip", "Sound", "Boss Names", "Score Display", "Guards (Teaser Cuts)", "Edge Reload", "Cut-scene Crosshairs", "PC Start-up Screens",
         // each setting in one place on a phone: the lives and Free Play are on the first tab (Game), Sonic Mode is on
         // More Modes; the language is always Portuguese (so no Spanish voices either)
         "Starting Lives", "Max Lives", "Free Play", "Sonic Mode", "Voice",
@@ -477,8 +477,6 @@ std::vector<Frontend::Extra> menuCategoryRows(int category, LaunchConfig& c, con
         r.push_back({"Auto Reload", [&c]() { return onOff(c.autoReload); }, [&c, save]() { c.autoReload = !c.autoReload; save(); },
                      "On: an empty gun reloads by itself. Off: a reload button shows on the screen, above your bullets"});
         listed(r, {"Off", "On"});
-        r.push_back({"Tap where you want to shoot", nullptr, nullptr, "The screen is your light gun: each tap is a shot where you touch"});
-        r.push_back({"Back button: pause", nullptr, nullptr, "The phone's Back button or gesture pauses the game and goes back in the menus"});
         resetRow(r, h, category);
         return r;
     }

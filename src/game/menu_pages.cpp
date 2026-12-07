@@ -597,11 +597,11 @@ std::vector<Frontend::Extra> menuCategoryRows(int category, LaunchConfig& c, con
         r.back().off = [&c]() { return c.vrr ? std::string("The game's own rate while VRR is On") : std::string(); };   // (bugs4)
         if (HOTD_TOUCH) {   // a phone: 60, or the screen's own rate (120 Hz)
             r.pop_back();
-            r.push_back({"Frame Rate", [&c]() { return std::string(c.frameRate == 0 ? "Up to 120 FPS" : "60 FPS"); },
-                         [&c, save]() { c.frameRate = c.frameRate == 0 ? 60 : 0; save(); },
-                         "60 FPS saves battery and keeps the phone cool. Up to 120 FPS is smoother and uses more battery"});
-            indexed(r, {"60 FPS", "Up to 120 FPS"}, [&c]() { return c.frameRate == 0 ? 1 : 0; },
-                    [&c, save](int k) { c.frameRate = k == 1 ? 0 : 60; save(); });
+            r.push_back({"Frame Rate", [&c]() { return std::string(c.frameRate == 0 ? "Up to 120 FPS" : c.frameRate == 30 ? "30 FPS (Saver)" : "60 FPS"); },
+                         [&c, save]() { c.frameRate = c.frameRate == 30 ? 60 : c.frameRate == 60 ? 0 : 30; save(); },
+                         "30 FPS (Saver) uses the least battery. 60 FPS is balanced. Up to 120 FPS is smoother and uses the most battery"});
+            indexed(r, {"30 FPS (Saver)", "60 FPS", "Up to 120 FPS"}, [&c]() { return c.frameRate == 0 ? 2 : c.frameRate == 30 ? 0 : 1; },
+                    [&c, save](int k) { c.frameRate = k == 2 ? 0 : k == 0 ? 30 : 60; save(); });
         }
         // optui (user 2026-10-26 "the menu lags"): the menus' own cap (the game follows Frame Rate)
         r.push_back({"Menu Frame Rate", [&c, h]() {

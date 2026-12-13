@@ -1458,11 +1458,24 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
             continue;
         const auto m = moved.find(d.part);
         const bool isOwn = !d.shadow && own.count(d.part) && own[d.part] == i;
-        if (isOwn)
+        // a gun's draw (the hand with its gun, the gun alone) on a part the zombie has no partner for (its hand): the
+        // part was never placed, so it goes along with the nearest part above it that was
+        const bool gunish = !d.shadow && (d.model == kPlayerGunHand || d.model == kGunOnlyKey || d.model == 0x2B3 || d.model == 0x71B ||
+                                          d.model == 0x716 || (d.model >= 0x4A && d.model <= 0x54));
+        if (isOwn && (!gunish || m != moved.end()))
             continue;
         DrawModel c = d;
+        const std::array<float, 3>* shift = m != moved.end() ? &m->second : nullptr;
+        for (uint32_t up = mem.u32(d.part + 0x20), depth = 0; !shift && gunish && up != 0 && mem.mapped(up) && depth < 8; ++depth) {
+            if (const auto a = moved.find(up); a != moved.end())
+                shift = &a->second;
+            const uint32_t next = mem.u32(up + 0x20);
+            if (next == up)
+                break;
+            up = next;
+        }
         for (int k = 0; k < 3; ++k)
-            c.m[9 + k] += m != moved.end() ? m->second[size_t(k)] : -lift[k];
+            c.m[9 + k] += shift ? (*shift)[size_t(k)] : -lift[k];
         if (!d.shadow && d.model == kPlayerGunHand)   // (the players' hand with its gun, as a held thing: the gun alone)
             c.model = kGunOnlyKey;
         if (d.shadow) {

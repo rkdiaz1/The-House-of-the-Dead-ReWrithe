@@ -1435,6 +1435,11 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
         c.model = p.node->model;
         std::memcpy(c.m, p.m, sizeof c.m);
         dOut.push_back(c);
+        if (p.paired && !d.shadow && d.model == kPlayerGunHand && p.node->cls == 6) {   // the gun the players' hand holds: a second draw
+            DrawModel g = c;
+            g.model = kGunOnlyKey;
+            dOut.push_back(g);
+        }
         if (p.node->cls == 8 && !chest)
             chest = p.m;
         if (p.node->cls == 9 && !hips)
@@ -1772,8 +1777,16 @@ void Runtime::car_seats_dress()
             continue;
         const uint32_t header = mem.u32(G::creature_type_headers + 4 * uint32_t(type));
         const int32_t n = header ? mem.at<int32_t>(header + 0x18) : 0;
-        if (n <= 0 || n > 32 || mem.u32(kJoints + 4 * uint32_t(type)) != 20)
-            continue;   // (a body without the players' 20 joints: the car model stays)
+        // (a body without the players' 20 joints: the car model stays, but for a zombie character, whose parts are
+        // paired with the players' (role_swap_plan): its joints take the paired part's angles)
+        const RoleSwapPlan* zplan = nullptr;
+        std::map<int, int> zRole;   // the zombie's joint -> the players' joint it follows
+        if (n > 0 && n <= 32 && mem.u32(kJoints + 4 * uint32_t(type)) != 20 && roleSwapTypes.count(type))
+            if ((zplan = role_swap_plan(2, type)) != nullptr)
+                for (const auto& [dst, src] : zplan->srcOf)
+                    zRole[dst->role] = src->role;
+        if (n <= 0 || n > 32 || (!zplan && mem.u32(kJoints + 4 * uint32_t(type)) != 20))
+            continue;
         const CarPose pose = carPose(s);
         constexpr uint32_t kWords = (20u * 48 + 0x7F) >> 5;   // a 20-joint frame record's words
         const uint32_t rec = mem.u32(kMotionData + 4 * uint32_t(pose.motion)) + uint32_t(pose.frame) * 4 * kWords;
@@ -1788,6 +1801,15 @@ void Runtime::car_seats_dress()
         // angles as actor_cane_arm gives it; his head is turned as on the players' motions, actorPartFix)
         std::set<int> caneRoles;
         auto angles = [&](int role, uint16_t a[3]) {
+            if (zplan) {
+                const auto it = zRole.find(role);
+                if (it == zRole.end() && role != 0) {   // (no partner: it keeps its parent's turn)
+                    a[0] = a[1] = a[2] = 0;
+                    return;
+                }
+                if (it != zRole.end())
+                    role = it->second;
+            }
             const uint32_t src = caneRoles.count(role) ? cane : rec;
             for (uint32_t k = 0; k < 3; ++k)
                 a[k] = mem.at<uint16_t>(src + uint32_t(role) * 6 + 0xC + 2 * k);

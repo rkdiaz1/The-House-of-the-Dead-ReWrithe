@@ -1433,17 +1433,8 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
         const DrawModel& d = drawList[own[sp->second]];
         DrawModel c = d;
         c.model = p.node->model;
-        // the players' hand with a gun (the reload 0x2B3, the torch / door poses 0x71B, the opening's gun frames 0x4A..
-        // 0x54, the other hand 0x716: body_part_draw_hook): kept as drawn, at the zombie's wrist, while it lasts
-        if (!d.shadow && p.paired && (d.model == 0x2B3 || d.model == 0x71B || d.model == 0x716 || (d.model >= 0x4A && d.model <= 0x54)))
-            c.model = d.model;
         std::memcpy(c.m, p.m, sizeof c.m);
         dOut.push_back(c);
-        if (!d.shadow && d.model == kPlayerGunHand) {   // (the zombie's hand class is not the players')   // the gun the players' hand holds: a second draw
-            DrawModel g = c;
-            g.model = kGunOnlyKey;
-            dOut.push_back(g);
-        }
         if (p.node->cls == 8 && !chest)
             chest = p.m;
         if (p.node->cls == 9 && !hips)
@@ -1451,6 +1442,13 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
         if (p.paired)
             moved[sp->second] = {p.m[9] - d.m[9], p.m[10] - d.m[10], p.m[11] - d.m[11]};
     }
+    auto gunHand = [&](const DrawModel& d) {   // a draw of the body's hand (class 6) that is not the empty hand 0x36B
+        if (d.body != body || d.shadow || d.part == 0 || d.model == 0x36B || d.model == kGunOnlyKey)
+            return false;
+        const int32_t role = mem.at<int32_t>(d.part + 0x38);
+        const int from = mem.at<int16_t>(body + 0xCC);
+        return role >= 0 && role < 31 && mem.at<int8_t>(kPartRoles + uint32_t(from) * 0xF8 + uint32_t(role) * 8 + 3) == 6;
+    };
     // shadows of the followed parts, and what else the hooks drew with them (held things): moved along
     for (size_t i = 0; i < nDraw && i < drawList.size(); ++i) {
         const DrawModel& d = drawList[i];
@@ -1458,22 +1456,10 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
             continue;
         const auto m = moved.find(d.part);
         const bool isOwn = !d.shadow && own.count(d.part) && own[d.part] == i;
-        // a gun's draw (the hand with its gun, the gun alone) on a part the zombie has no partner for (its hand): the
-        // part was never placed, so it goes along with the nearest part above it that was
-        const bool gunish = !d.shadow && (d.model == kPlayerGunHand || d.model == kGunOnlyKey || d.model == 0x2B3 || d.model == 0x71B ||
-                                          d.model == 0x716 || (d.model >= 0x4A && d.model <= 0x54));
-        if (isOwn && (!gunish || m != moved.end()))
+        if (isOwn || gunHand(d))
             continue;
         DrawModel c = d;
         const std::array<float, 3>* shift = m != moved.end() ? &m->second : nullptr;
-        for (uint32_t up = mem.u32(d.part + 0x20), depth = 0; !shift && gunish && up != 0 && mem.mapped(up) && depth < 8; ++depth) {
-            if (const auto a = moved.find(up); a != moved.end())
-                shift = &a->second;
-            const uint32_t next = mem.u32(up + 0x20);
-            if (next == up)
-                break;
-            up = next;
-        }
         for (int k = 0; k < 3; ++k)
             c.m[9 + k] += shift ? (*shift)[size_t(k)] : -lift[k];
         if (!d.shadow && d.model == kPlayerGunHand)   // (the players' hand with its gun, as a held thing: the gun alone)
@@ -1492,6 +1478,30 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
                 continue;
         }
         dOut.push_back(c);
+    }
+    // the gun: any draw of the body's hand (class 6) that is not the empty hand 0x36B holds the gun (the hand with its
+    // gun, the reload, the door poses, the opening's gun frames: body_part_draw_hook): the gun alone for the idle
+    // hand 0x719, the model as drawn otherwise, at the place of that hand moved with the nearest part above it that was
+    // placed (the zombie's hand may have no partner)
+    for (size_t i = 0; i < nDraw && i < drawList.size(); ++i) {
+        const DrawModel& d = drawList[i];
+        if (!gunHand(d))
+            continue;
+        const std::array<float, 3>* shift = nullptr;
+        for (uint32_t up = d.part, depth = 0; !shift && up != 0 && mem.mapped(up) && depth < 8; ++depth) {
+            if (const auto a = moved.find(up); a != moved.end())
+                shift = &a->second;
+            const uint32_t next = mem.u32(up + 0x20);
+            if (next == up)
+                break;
+            up = next;
+        }
+        DrawModel g = d;
+        if (g.model == kPlayerGunHand)
+            g.model = kGunOnlyKey;
+        for (int k = 0; k < 3; ++k)
+            g.m[9 + k] += shift ? (*shift)[size_t(k)] : -lift[k];
+        dOut.push_back(g);
     }
     // the belly skin joins the new chest and hips
     uint16_t flat = 0xFFFF;

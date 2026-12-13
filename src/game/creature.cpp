@@ -1433,6 +1433,10 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
         const DrawModel& d = drawList[own[sp->second]];
         DrawModel c = d;
         c.model = p.node->model;
+        // the players' hand with a gun (the reload 0x2B3, the torch / door poses 0x71B, the opening's gun frames 0x4A..
+        // 0x54, the other hand 0x716: body_part_draw_hook): kept as drawn, at the zombie's wrist, while it lasts
+        if (!d.shadow && p.paired && (d.model == 0x2B3 || d.model == 0x71B || d.model == 0x716 || (d.model >= 0x4A && d.model <= 0x54)))
+            c.model = d.model;
         std::memcpy(c.m, p.m, sizeof c.m);
         dOut.push_back(c);
         if (!d.shadow && d.model == kPlayerGunHand) {   // (the zombie's hand class is not the players')   // the gun the players' hand holds: a second draw

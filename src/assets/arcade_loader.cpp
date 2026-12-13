@@ -597,9 +597,10 @@ std::unique_ptr<StageData> ArcadeSource::loadStage(int stage, std::string& err)
                 for (const Vertex& v : m.vertices)
                     skin.insert({v.rect[0], v.rect[1], v.rect[2], v.rect[3], uint16_t(v.layer & 1)});
         }
-        if (!skin.empty()) {
-            Model gun = g->second;
-            gun.key = kGunOnlyKey;
+        // `src` without the hand: the gun alone, as `key` (nothing left: no model)
+        auto gunOnly = [&](const Model& src, uint32_t key) {
+            Model gun = src;
+            gun.key = key;
             gun.name += " gun only";
             for (Mesh& m : gun.meshes) {
                 std::vector<Vertex> kept;
@@ -620,7 +621,18 @@ std::unique_ptr<StageData> ArcadeSource::loadStage(int stage, std::string& err)
             }
             gun.computeBounds();
             if (gun.triangleCount() > 0)
-                out->models[kGunOnlyKey] = std::move(gun);
+                out->models[key] = std::move(gun);
+        };
+        if (!skin.empty()) {
+            gunOnly(g->second, kGunOnlyKey);
+            // the other hands with the gun (the reload 0x2B3, the door and torch poses 0x71B, the opening's gun frames
+            // 0x4A..0x54, the other hand 0x716): the same, as kGunOnlyOf(model): the zombie characters' hands keep
+            // their own skin (Runtime::role_swap_dress)
+            for (uint32_t mdl : {0x2B3u, 0x71Bu, 0x716u, 0x4Au, 0x4Bu, 0x4Cu, 0x4Du, 0x4Eu, 0x4Fu, 0x50u, 0x51u, 0x52u, 0x53u, 0x54u})
+                if (auto h = out->models.find(mdl); h != out->models.end() && !out->models.count(kGunOnlyOf(mdl))) {
+                    const Model keep = h->second;
+                    gunOnly(keep, kGunOnlyOf(mdl));
+                }
         }
     }
     out->zones = zones_[stage];

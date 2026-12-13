@@ -1497,8 +1497,7 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
             up = next;
         }
         DrawModel g = d;
-        if (g.model == kPlayerGunHand)
-            g.model = kGunOnlyKey;
+        g.model = g.model == kPlayerGunHand ? kGunOnlyKey : kGunOnlyOf(g.model);   // (the hand stays the zombie's own)
         for (int k = 0; k < 3; ++k)
             g.m[9 + k] += shift ? (*shift)[size_t(k)] : -lift[k];
         dOut.push_back(g);

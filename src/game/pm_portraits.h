@@ -17,7 +17,7 @@ class Gallery;
 class Frontend;
 
 constexpr int kPmPortraitW = 160, kPmPortraitH = 160, kPmSmallW = 24, kPmSmallH = 24;
-constexpr const char* kPmPortraitVersion = "pmportraits 5";   // (pmportraits_<set>\version.txt: made again when it differs)
+constexpr const char* kPmPortraitVersion = "pmportraits 6";   // (pmportraits_<set>\version.txt: made again when it differs)
 
 // character ch (7..19)'s two pictures from its model (gallery open; pmpick: its source the model set's, pcSet: the PC
 // files when they have the model, else the arcade's; arcade: the arcade's); the big one on the PC portraits' black

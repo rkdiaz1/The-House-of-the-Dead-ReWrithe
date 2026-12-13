@@ -9293,6 +9293,7 @@ int main(int argc, char* argv[])
                 liveFirst = true;
                 liveLastMode = -1;
                 game::Runtime& r = liveHost->runtime();
+                r.pm_probe_extras();   // (the zombie characters whose skeleton fits)
                 r.audio = nullptr;   // (muted: the menu's music plays)
                 r.log = nullptr;
                 r.settings.difficulty = menu.cfg.difficulty;
@@ -14642,6 +14643,7 @@ int main(int argc, char* argv[])
                     } else
                         SDL_Log("PC Mode portraits: character %d not made (%s)", ch, pmGallery.status().c_str());
                     if (pmPortraitCh >= PmChars::kPmCharCount) {
+                        std::ofstream(dir + "/version.txt") << game::kPmPortraitVersion << "\n";
                         pmGallery.close();
                         pmPortraitState = -1;
                         fe.pcPortraitsChanged();

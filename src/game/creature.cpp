@@ -459,6 +459,20 @@ void Runtime::body_part_draw_hook(uint32_t part)
     geo_draw_model(mem.u32(part));
 }
 
+void Runtime::pm_probe_extras()
+{
+    using Gm = port::Game<port::A>;
+    int ok = 0;
+    for (int ch = Gm::kPmZombieFirst; ch < Gm::kPmCharCount; ++ch) {
+        const Gm::PmExtra* x = Gm::pm_extra(ch);
+        const bool fits = x && !coop4_part_map(2, x->type).empty();
+        Gm::pm_avail_table()[size_t(ch)] = fits;
+        ok += fits;
+        std::fprintf(stderr, "[zombie characters] %s (type %d): %s\n", x ? x->name : "?", x ? x->type : -1, fits ? "fits" : "other skeleton, not offered");
+    }
+    std::fprintf(stderr, "[zombie characters] %d fit\n", ok);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // 4P phase 6 (docs/coop4.md section 3): players 3 / 4's bodies in the cut-scenes that have room. Draw side only: after
 // the frame's logic, players 1 / 2's body draws of this frame (DrawModel::body, SkinDraw::body) are copied with the

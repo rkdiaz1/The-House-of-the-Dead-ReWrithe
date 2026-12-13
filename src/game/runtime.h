@@ -713,6 +713,9 @@ public:
     void coop4_scene_bodies();
     std::map<uint64_t, std::map<uint32_t, uint32_t>> coop4PartMaps_;   // (from type, to type) -> part / shadow model map
     const std::map<uint32_t, uint32_t>& coop4_part_map(int from, int to);
+    // zombie characters (port::Game::kPmZombieFirst..): marks the ones whose part tree is the players' (a body the
+    // actor swap can draw) in Game::pm_avail_table; the others stay out of the Character Select list
+    void pm_probe_extras();
     // the copy's model for a draw the part map does not know: a head (role class 1) drawn with another model (the
     // ending's G talks: his head's mouth frames 0x282..0x291) -> the copy's own head of that joint; else the model
     uint32_t coop4_copy_model(const std::map<uint32_t, uint32_t>& map, int from, int to, const DrawModel& d);

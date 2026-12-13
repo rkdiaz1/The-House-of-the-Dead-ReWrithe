@@ -187,11 +187,14 @@ void Frontend::pcModePanel(Widget* panel, int p)
 void Frontend::pcModeStep(int p, int dir)
 {
     const int last = Chars::kPmCharCount - 1;
-    if (dir < 0) {
-        if (--pcChars[p] < 0 || ((p == 0 || charSel) && pcChars[p] == 0))   // (charsel: every seat a character)
-            pcChars[p] = last;
-    } else if (++pcChars[p] > last) {
-        pcChars[p] = p == 0 || charSel ? 1 : 0;
+    for (int guard = 0; guard <= last + 1; ++guard) {   // (zombie extras whose skeleton does not fit are skipped)
+        if (dir < 0) {
+            if (--pcChars[p] < 0 || ((p == 0 || charSel) && pcChars[p] == 0))   // (charsel: every seat a character)
+                pcChars[p] = last;
+        } else if (++pcChars[p] > last) {
+            pcChars[p] = p == 0 || charSel ? 1 : 0;
+        }
+        if (Chars::pm_available(pcChars[p])) break;
     }
     if (pcSeats == 4)   // (No Player: nothing to be ready for; a computer seat is ready with any character)
         pcReady[p] = pcChars[p] != 0 && (pcCpu[p] || pcReady[p]);

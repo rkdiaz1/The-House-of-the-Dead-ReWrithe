@@ -12,7 +12,6 @@
 #include "assets/arcade_categories.h"
 #include "assets/arcade_loader.h"
 #include "game/cosmods.h"
-#include "game/skeleton_match.h"
 
 #include <algorithm>
 #include <array>
@@ -1285,15 +1284,8 @@ void Runtime::actor_swap(size_t nDraw, size_t nSkin)
         if (from == to)
             continue;
         const std::map<uint32_t, uint32_t>& map = coop4_part_map(from, to);
-        if (map.empty()) {
-            // a zombie character (Sam, Neil): another part tree, its parts paired with the body's
-            if (roleSwapTypes.count(to)) {
-                if (const RoleSwapPlan* plan = role_swap_plan(from, to))
-                    if (role_swap_dress(body, to, *plan, nDraw, nSkin, dOut, sOut))
-                        swapped[p] = body;
-            }
+        if (map.empty())
             continue;
-        }
         actor_dress(body, from, to, map, nDraw, nSkin, dOut, sOut);
         swapped[p] = body;
     }
@@ -1312,210 +1304,6 @@ void Runtime::actor_swap(size_t nDraw, size_t nSkin)
     skinDraws.resize(w);
     drawList.insert(drawList.end(), dOut.begin(), dOut.end());
     skinDraws.insert(skinDraws.end(), sOut.begin(), sOut.end());
-}
-
-// Role Swap: the part models of type `from` -> those of type `to`. Unlike coop4_part_map the two part trees may differ
-// (zombies: 18 joints, humans: 20): the parts are paired (game/skeleton_match.h), a part with no partner is not drawn.
-// Empty: not two bodies alike enough (dogs, monkeys, frogs ...)
-const Runtime::RoleSwapPlan* Runtime::role_swap_plan(int from, int to)
-{
-    const uint64_t key = (uint64_t(uint32_t(from)) << 32) | uint32_t(to);
-    if (auto it = roleSwapPlans_.find(key); it != roleSwapPlans_.end())
-        return it->second.get();
-    std::unique_ptr<RoleSwapPlan>& slot = roleSwapPlans_[key];
-    auto tree = [&](int type) {
-        std::function<skel::Node(uint32_t, int, bool)> read = [&](uint32_t data, int depth, bool root) {
-            skel::Node n;
-            if (data == 0 || depth > 16)
-                return n;
-            n.role = mem.at<int32_t>(data + 0x14);
-            if (!root) {
-                n.model = mem.u32(data);
-                for (uint32_t k = 0; k < 3; ++k)
-                    n.off[k] = mem.f32(data + 4 + 4 * k);
-                if (n.role >= 0 && n.role < 31)
-                    n.cls = mem.at<int8_t>(kPartRoles + uint32_t(type) * 0xF8 + uint32_t(n.role) * 8 + 3);
-            }
-            const int32_t c = mem.at<int32_t>(data + 0x18);
-            for (int32_t i = 0; i >= 0 && i < c && c <= 8; ++i)
-                n.kids.push_back(read(mem.u32(data + 0x1C + 4 * uint32_t(i)), depth + 1, false));
-            return n;
-        };
-        return read(mem.u32(G::creature_type_headers + 4 * uint32_t(type)), 0, true);
-    };
-    // (not people-shaped: the dogs, monkeys, Murrers, frogs, spiders, the small Devilons, the leech)
-    static const int kNotHuman[] = {0, 1, 6, 7, 8, 9, 40, 48, 55, 73, 79, 80, 81, 89, 90};
-    if (std::find(std::begin(kNotHuman), std::end(kNotHuman), from) != std::end(kNotHuman))
-        return nullptr;
-    auto plan = std::make_unique<RoleSwapPlan>();
-    plan->src = tree(from);
-    plan->dst = tree(to);
-    std::vector<std::pair<const skel::Node*, const skel::Node*>> pairs;
-    skel::match(plan->src, plan->dst, pairs);
-    const int na = skel::parts(plan->src), nb = skel::parts(plan->dst);
-    if (na < 12 || nb < 12 || int(pairs.size()) * 4 < std::min(na, nb) * 3)
-        return nullptr;
-    for (const auto& [x, y] : pairs)
-        plan->srcOf[y] = x;
-    if (log)
-        log("role swap: type " + std::to_string(from) + " -> " + std::to_string(to) + ": " + std::to_string(pairs.size()) + " of " +
-            std::to_string(na) + " / " + std::to_string(nb) + " parts paired");
-    slot = std::move(plan);
-    return slot.get();
-}
-
-bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, size_t nDraw, size_t nSkin,
-                              std::vector<DrawModel>& dOut, std::vector<SkinDraw>& sOut)
-{
-    // the body's parts by joint
-    std::map<int, uint32_t> byRole;
-    std::function<void(uint32_t, int)> walk = [&](uint32_t part, int depth) {
-        const int32_t k = mem.at<int32_t>(part + 0x34);
-        if (depth > 16 || k < 0 || k > 32)
-            return;
-        for (int32_t i = 0; i < k; ++i)
-            if (const uint32_t ch = mem.u32(mem.u32(part + 0x24) + 4 * uint32_t(i)); ch != 0) {
-                byRole.emplace(mem.at<int32_t>(ch + 0x38), ch);
-                walk(ch, depth + 1);
-            }
-    };
-    if (const uint32_t root = mem.u32(body + 0xC8); root != 0)
-        walk(root, 1);
-    std::map<int, const skel::Node*> srcByRole;
-    for (const auto& [y, x] : plan.srcOf)
-        srcByRole[x->role] = x;
-    // each part's own draw (its model or a damaged form of it; else the first one its hook made)
-    std::map<uint32_t, size_t> own;
-    for (const auto& [role, part] : byRole) {
-        const uint32_t now = mem.u32(part);
-        const auto it = srcByRole.find(role);
-        const uint32_t base = it != srcByRole.end() ? it->second->model : now;
-        size_t first = SIZE_MAX, exact = SIZE_MAX;
-        for (size_t i = 0; i < nDraw && i < drawList.size() && exact == SIZE_MAX; ++i) {
-            const DrawModel& d = drawList[i];
-            if (d.body != body || d.part != part || d.shadow)
-                continue;
-            if (first == SIZE_MAX)
-                first = i;
-            if (d.model == now || (d.model >= base && d.model < base + 5))
-                exact = i;
-        }
-        if (const size_t i = exact != SIZE_MAX ? exact : first; i != SIZE_MAX)
-            own[part] = i;
-    }
-    float lift[3] = {};
-    const std::vector<skel::Placed> placed = skel::retarget(
-        plan.dst, plan.srcOf,
-        [&](int role, skel::Drawn& out) {
-            const auto p = byRole.find(role);
-            if (p == byRole.end())
-                return false;
-            const auto d = own.find(p->second);
-            if (d == own.end())
-                return false;
-            for (uint32_t k = 0; k < 12; ++k)
-                out.parent[k] = mem.f32(p->second + 0x7C + 4 * k);   // (part_draw keeps the matrix it hung from)
-            std::memcpy(out.m, drawList[d->second].m, sizeof out.m);
-            for (uint32_t k = 0; k < 3; ++k)
-                out.off[k] = mem.f32(p->second + 4 + 4 * k);
-            return true;
-        },
-        lift);
-    if (placed.empty())
-        return false;
-    const uint32_t shadows = mem.u32(0x14BA80 + 4 * uint32_t(to));   // shadow models by joint
-    const float *chest = nullptr, *hips = nullptr;
-    std::map<uint32_t, std::array<float, 3>> moved;   // a followed part -> how far its place went
-    for (const skel::Placed& p : placed) {
-        const auto sp = byRole.find(p.role);
-        if (sp == byRole.end() || !own.count(sp->second))
-            continue;
-        const DrawModel& d = drawList[own[sp->second]];
-        DrawModel c = d;
-        c.model = p.node->model;
-        std::memcpy(c.m, p.m, sizeof c.m);
-        dOut.push_back(c);
-        if (p.node->cls == 8 && !chest)
-            chest = p.m;
-        if (p.node->cls == 9 && !hips)
-            hips = p.m;
-        if (p.paired)
-            moved[sp->second] = {p.m[9] - d.m[9], p.m[10] - d.m[10], p.m[11] - d.m[11]};
-    }
-    auto gunHand = [&](const DrawModel& d) {   // a draw of the body's hand (class 6) that is not the empty hand 0x36B
-        if (d.body != body || d.shadow || d.part == 0 || d.model == 0x36B || d.model == kGunOnlyKey)
-            return false;
-        const int32_t role = mem.at<int32_t>(d.part + 0x38);
-        const int from = mem.at<int16_t>(body + 0xCC);
-        return role >= 0 && role < 31 && mem.at<int8_t>(kPartRoles + uint32_t(from) * 0xF8 + uint32_t(role) * 8 + 3) == 6;
-    };
-    // shadows of the followed parts, and what else the hooks drew with them (held things): moved along
-    for (size_t i = 0; i < nDraw && i < drawList.size(); ++i) {
-        const DrawModel& d = drawList[i];
-        if (d.body != body)
-            continue;
-        const auto m = moved.find(d.part);
-        const bool isOwn = !d.shadow && own.count(d.part) && own[d.part] == i;
-        if (isOwn || gunHand(d))
-            continue;
-        DrawModel c = d;
-        const std::array<float, 3>* shift = m != moved.end() ? &m->second : nullptr;
-        for (int k = 0; k < 3; ++k)
-            c.m[9 + k] += shift ? (*shift)[size_t(k)] : -lift[k];
-        if (!d.shadow && d.model == kPlayerGunHand)   // (the players' hand with its gun, as a held thing: the gun alone)
-            c.model = kGunOnlyKey;
-        if (d.shadow) {
-            if (m == moved.end())
-                continue;
-            const skel::Node* y = nullptr;
-            for (const skel::Placed& p : placed)
-                if (p.paired && byRole.count(p.role) && byRole[p.role] == d.part)
-                    y = p.node;
-            if (!y || y->role < 0 || y->role >= 32)
-                continue;
-            c.model = shadows != 0 ? mem.u32(shadows + 4 * uint32_t(y->role)) : y->model;
-            if (c.model == 0)
-                continue;
-        }
-        dOut.push_back(c);
-    }
-    // the gun: any draw of the body's hand (class 6) that is not the empty hand 0x36B holds the gun (the hand with its
-    // gun, the reload, the door poses, the opening's gun frames: body_part_draw_hook): the gun alone for the idle
-    // hand 0x719, the model as drawn otherwise, at the place of that hand moved with the nearest part above it that was
-    // placed (the zombie's hand may have no partner)
-    for (size_t i = 0; i < nDraw && i < drawList.size(); ++i) {
-        const DrawModel& d = drawList[i];
-        if (!gunHand(d))
-            continue;
-        const std::array<float, 3>* shift = nullptr;
-        for (uint32_t up = d.part, depth = 0; !shift && up != 0 && mem.mapped(up) && depth < 8; ++depth) {
-            if (const auto a = moved.find(up); a != moved.end())
-                shift = &a->second;
-            const uint32_t next = mem.u32(up + 0x20);
-            if (next == up)
-                break;
-            up = next;
-        }
-        DrawModel g = d;
-        g.model = g.model == kPlayerGunHand ? kGunOnlyKey : kGunOnlyOf(g.model);   // (the hand stays the zombie's own)
-        for (int k = 0; k < 3; ++k)
-            g.m[9 + k] += shift ? (*shift)[size_t(k)] : -lift[k];
-        dOut.push_back(g);
-    }
-    // the belly skin joins the new chest and hips
-    uint16_t flat = 0xFFFF;
-    for (size_t i = 0; i < nSkin && i < skinDraws.size(); ++i)
-        if (skinDraws[i].body == body && skinDraws[i].type != kSophieStrip)
-            flat = skinDraws[i].flat;
-    if (chest && hips && mem.at<int16_t>(kSkinNumbers + 2 * uint32_t(to)) != -1) {
-        SkinDraw c{to, {}, {}};
-        std::memcpy(c.a, chest, sizeof c.a);
-        std::memcpy(c.b, hips, sizeof c.b);
-        c.body = body;
-        c.flat = flat;
-        sOut.push_back(c);
-    }
-    return true;
 }
 
 void Runtime::actor_reswap()
@@ -1556,21 +1344,15 @@ void Runtime::actor_pm_sync()
 void Runtime::actor_areas_update()
 {
     actorAreas.clear();
-    roleSwapTypes.clear();
     if (!actorView && !actorPm)
         return;
     // (gallery.cpp galleryLook: where the game draws them. galfix3: the zombie Sophie in area 2 with row 13:92, as the
     // ending's event 6 draws her (area 2: kind111_texture_area; Chapter 4's stage has area 2 too, arcade_loader.cpp))
-    // (Sam, Neil: area 1's textures with its colour rows of them, as the Role Swap mod drew them: galleryLook)
-    static const int kAreas[][2] = {{60, 11}, {78, 12}, {67, 2}, {11, 1}, {28, 1}};
+    static const int kAreas[][2] = {{60, 11}, {78, 12}, {67, 2}};
     for (int r = 0; r < 4; ++r)
         for (const auto& ta : kAreas) {
             if (actorSwap[r] != ta[0])
                 continue;
-            if (ta[1] == 1) {
-                roleSwapTypes.insert(ta[0]);
-                actorAreaRows[1] = "5:66 7:81 9:28 11:61";
-            }
             std::function<void(uint32_t, int)> walk = [&](uint32_t part, int depth) {
                 if (part == 0 || depth > 16)
                     return;
@@ -1805,16 +1587,8 @@ void Runtime::car_seats_dress()
             continue;
         const uint32_t header = mem.u32(G::creature_type_headers + 4 * uint32_t(type));
         const int32_t n = header ? mem.at<int32_t>(header + 0x18) : 0;
-        // (a body without the players' 20 joints: the car model stays, but for a zombie character, whose parts are
-        // paired with the players' (role_swap_plan): its joints take the paired part's angles)
-        const RoleSwapPlan* zplan = nullptr;
-        std::map<int, int> zRole;   // the zombie's joint -> the players' joint it follows
-        if (n > 0 && n <= 32 && mem.u32(kJoints + 4 * uint32_t(type)) != 20 && roleSwapTypes.count(type))
-            if ((zplan = role_swap_plan(2, type)) != nullptr)
-                for (const auto& [dst, src] : zplan->srcOf)
-                    zRole[dst->role] = src->role;
-        if (n <= 0 || n > 32 || (!zplan && mem.u32(kJoints + 4 * uint32_t(type)) != 20))
-            continue;
+        if (n <= 0 || n > 32 || mem.u32(kJoints + 4 * uint32_t(type)) != 20)
+            continue;   // (a body without the players' 20 joints: the car model stays)
         const CarPose pose = carPose(s);
         constexpr uint32_t kWords = (20u * 48 + 0x7F) >> 5;   // a 20-joint frame record's words
         const uint32_t rec = mem.u32(kMotionData + 4 * uint32_t(pose.motion)) + uint32_t(pose.frame) * 4 * kWords;
@@ -1827,17 +1601,8 @@ void Runtime::car_seats_dress()
         };
         // (HOTD_CAR_CANE: Dr. Curien's cane arm, the cane hand (class 7), its forearm and upper arm, with his idle's
         // angles as actor_cane_arm gives it; his head is turned as on the players' motions, actorPartFix)
-        std::set<int> caneRoles, skipRoles;
+        std::set<int> caneRoles;
         auto angles = [&](int role, uint16_t a[3]) {
-            if (zplan) {
-                const auto it = zRole.find(role);
-                if (it == zRole.end() && role != 0) {   // (no partner: it keeps its parent's turn)
-                    a[0] = a[1] = a[2] = 0;
-                    return;
-                }
-                if (it != zRole.end())
-                    role = it->second;
-            }
             const uint32_t src = caneRoles.count(role) ? cane : rec;
             for (uint32_t k = 0; k < 3; ++k)
                 a[k] = mem.at<uint16_t>(src + uint32_t(role) * 6 + 0xC + 2 * k);
@@ -1872,12 +1637,7 @@ void Runtime::car_seats_dress()
                               type, role, path.empty() ? 0 : path.back(), k, mem.u32(data), off[0], off[1], off[2], a[0], a[1], a[2]);
                 log(buf);
             }
-            // (a zombie character: its legs and hands are longer than the players' and came out through the
-            // car's door: left out, the car's body hides what is left)
-            const bool skip = zplan && (k == 6 || k == 7 || k == 10 || k == 11 || (!path.empty() && skipRoles.count(path.back())));
-            if (skip)
-                skipRoles.insert(role);
-            if (const uint32_t model = skip ? 0 : mem.u32(data); model != 0) {
+            if (const uint32_t model = mem.u32(data); model != 0) {
                 DrawModel d = car;
                 d.model = model;
                 if (k == 6 && (type == 2 || (type >= 13 && type <= 15)))   // the players' own hand holds the gun: an

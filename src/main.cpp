@@ -14642,7 +14642,6 @@ int main(int argc, char* argv[])
                     } else
                         SDL_Log("PC Mode portraits: character %d not made (%s)", ch, pmGallery.status().c_str());
                     if (pmPortraitCh >= PmChars::kPmCharCount) {
-                        std::ofstream(dir + "/version.txt") << game::kPmPortraitVersion << "\n";
                         pmGallery.close();
                         pmPortraitState = -1;
                         fe.pcPortraitsChanged();

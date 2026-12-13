@@ -46,7 +46,7 @@ namespace hotd::net {
 // carries the Survival extras in flags bits 3-7 (bit 3: the trigger held, bits 4-7: the weapon switch); ROSTER's last
 // byte 0x10 + arena: the host's Survival game
 constexpr uint16_t kProtocol = 22;
-constexpr int kPmCharMax = 21;   // the last PC Mode character (port::Game::kPmCharCount - 1: the PC's 1-6, the extras 7-19)
+constexpr int kPmCharMax = 19;   // the last PC Mode character (port::Game::kPmCharCount - 1: the PC's 1-6, the extras 7-19)
 constexpr uint32_t kMaxLog = 8u << 20;   // the input log a joining PC accepts at most (bytes)
 constexpr uint32_t kMaxJoinFrames = 4'000'000;   // a running game joined at most this far in (~19 hours; bounds the replay's memory)
 constexpr size_t kMaxName = 16;          // a player's name (printable ASCII)

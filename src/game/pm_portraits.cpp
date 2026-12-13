@@ -97,7 +97,7 @@ Cam camFor(int type)
 // one's brighter flat colour (as the PC's small pictures: blue, amber, brown...). Dr. Curien grey, his dead self
 // maroon (user 2026-10-28)
 struct Ground { uint8_t big[3], small[3]; };
-constexpr Ground kGrounds[15] = {
+constexpr Ground kGrounds[13] = {
     {{10, 18, 44}, {24, 56, 150}},    // Researcher (1): navy
     {{44, 26, 6}, {160, 97, 0}},      // (2): brown / amber
     {{8, 34, 22}, {20, 110, 60}},     // (3): green
@@ -111,7 +111,6 @@ constexpr Ground kGrounds[15] = {
     {{52, 52, 56}, {112, 112, 118}},  // Dr. Curien: grey
     {{64, 6, 12}, {124, 16, 26}},     // Dr. Curien (Dead): maroon
     {{20, 36, 16}, {64, 100, 40}},    // Sophie (zombie): sick green
-    {{20, 36, 16}, {64, 100, 40}}, {{36, 20, 20}, {120, 60, 60}},   // the zombie characters: Sam, Neil
 };
 
 uint8_t clamp8(float v) { return uint8_t(std::clamp(v, 0.0f, 255.0f)); }
@@ -198,9 +197,8 @@ bool pmPortraitMake(Gallery& g, const assets::PcSprites& spr, int ch, bool pcSet
     // (6), Dr. Curien (Dead) have no entry). The motion: a standing one (the researchers' own begin crouched: the
     // players', the same skeleton; Curien and the zombie Sophie their own first one)
     static const char* envMo = std::getenv("HOTD_PM_PORTRAIT_MOTIONS");
-    const bool zombie = ch >= Chars::kPmZombieFirst;
-    const bool researcher = !zombie && x->type != 60 && x->type != 78 && x->type != 67;
-    const char* mo = zombie ? "MO_z_kamae MO_z_walk" : researcher ? (envMo ? envMo : "MO_p_l_tomari") : x->type == 67 ? "MO_s_zonbi" : "MO_kyu";
+    const bool researcher = x->type != 60 && x->type != 78 && x->type != 67;
+    const char* mo = researcher ? (envMo ? envMo : "MO_p_l_tomari") : x->type == 67 ? "MO_s_zonbi" : "MO_kyu";
     const Cam c = camFor(x->type);
     const Ground& gr = kGrounds[ch - Chars::kPmPcChars];
     // pmpick (user 2026-10-30: "in PC Mode all characters have the same 1998 PC black square as their background"):
@@ -248,6 +246,8 @@ bool pmPortraitSave(const std::string& dir, int ch, const std::vector<uint8_t>& 
     std::filesystem::create_directories(dir, ec);
     const bool ok = writePngRgba(bigPath(dir, ch), kPmPortraitW, kPmPortraitH, big) &&
                     writePngRgba(smallPath(dir, ch), kPmSmallW, kPmSmallH, small);
+    if (ok && ch == Chars::kPmCharCount - 1)
+        std::ofstream(dir + "/version.txt") << kPmPortraitVersion << "\n";
     return ok;
 }
 
@@ -261,10 +261,8 @@ bool pmPortraitsLoad(Frontend& fe, const std::string& dir)
         std::vector<uint8_t> big, small;
         std::string err;
         if (!readPngRgba(bigPath(dir, ch), w, h, big, err) || w != kPmPortraitW || h != kPmPortraitH ||
-            !readPngRgba(smallPath(dir, ch), sw, sh, small, err) || sw != kPmSmallW || sh != kPmSmallH) {
-            if (ch >= Chars::kPmZombieFirst) continue;   // (a zombie whose picture could not be made: none)
+            !readPngRgba(smallPath(dir, ch), sw, sh, small, err) || sw != kPmSmallW || sh != kPmSmallH)
             return false;
-        }
         fe.setPcPortrait(ch, false, w, h, std::move(big));
         fe.setPcPortrait(ch, true, sw, sh, std::move(small));
     }

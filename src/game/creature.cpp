@@ -1435,7 +1435,7 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
         c.model = p.node->model;
         std::memcpy(c.m, p.m, sizeof c.m);
         dOut.push_back(c);
-        if (p.paired && !d.shadow && d.model == kPlayerGunHand && p.node->cls == 6) {   // the gun the players' hand holds: a second draw
+        if (!d.shadow && d.model == kPlayerGunHand) {   // (the zombie's hand class is not the players')   // the gun the players' hand holds: a second draw
             DrawModel g = c;
             g.model = kGunOnlyKey;
             dOut.push_back(g);
@@ -1459,6 +1459,8 @@ bool Runtime::role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, s
         DrawModel c = d;
         for (int k = 0; k < 3; ++k)
             c.m[9 + k] += m != moved.end() ? m->second[size_t(k)] : -lift[k];
+        if (!d.shadow && d.model == kPlayerGunHand)   // (the players' hand with its gun, as a held thing: the gun alone)
+            c.model = kGunOnlyKey;
         if (d.shadow) {
             if (m == moved.end())
                 continue;
@@ -1799,7 +1801,7 @@ void Runtime::car_seats_dress()
         };
         // (HOTD_CAR_CANE: Dr. Curien's cane arm, the cane hand (class 7), its forearm and upper arm, with his idle's
         // angles as actor_cane_arm gives it; his head is turned as on the players' motions, actorPartFix)
-        std::set<int> caneRoles;
+        std::set<int> caneRoles, skipRoles;
         auto angles = [&](int role, uint16_t a[3]) {
             if (zplan) {
                 const auto it = zRole.find(role);
@@ -1844,7 +1846,12 @@ void Runtime::car_seats_dress()
                               type, role, path.empty() ? 0 : path.back(), k, mem.u32(data), off[0], off[1], off[2], a[0], a[1], a[2]);
                 log(buf);
             }
-            if (const uint32_t model = mem.u32(data); model != 0) {
+            // (a zombie character: its legs and hands are longer than the players' and came out through the
+            // car's door: left out, the car's body hides what is left)
+            const bool skip = zplan && (k == 6 || k == 7 || k == 10 || k == 11 || (!path.empty() && skipRoles.count(path.back())));
+            if (skip)
+                skipRoles.insert(role);
+            if (const uint32_t model = skip ? 0 : mem.u32(data); model != 0) {
                 DrawModel d = car;
                 d.model = model;
                 if (k == 6 && (type == 2 || (type >= 13 && type <= 15)))   // the players' own hand holds the gun: an

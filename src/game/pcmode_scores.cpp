@@ -37,7 +37,7 @@ bool PcModeScores::load(const std::string& path)
             r.name.clear();
         std::replace(r.name.begin(), r.name.end(), '_', ' ');   // (a space in a name is kept as '_')
         r.name = util::utf8Head(r.name, 15);
-        r.ch = std::clamp(r.ch, 0, 34);   // (pmextra: the Extra Characters 7..19, port::Game::kPmCharCount)
+        r.ch = std::clamp(r.ch, 0, 21);   // (pmextra: the Extra Characters 7..19, port::Game::kPmCharCount)
         r.stage = std::clamp(r.stage, 0, 3);
         r.score = std::clamp(r.score, 0, 99999999);
         t.rows[n++] = r;

@@ -9293,7 +9293,6 @@ int main(int argc, char* argv[])
                 liveFirst = true;
                 liveLastMode = -1;
                 game::Runtime& r = liveHost->runtime();
-                r.pm_probe_extras();   // (the zombie characters whose skeleton fits)
                 r.audio = nullptr;   // (muted: the menu's music plays)
                 r.log = nullptr;
                 r.settings.difficulty = menu.cfg.difficulty;

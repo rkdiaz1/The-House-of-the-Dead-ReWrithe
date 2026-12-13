@@ -178,7 +178,7 @@ public:
     // base's exactly; only the drawn body differs (`type`: Runtime::actor_pm_sync puts it in actorSwap, the viewer's
     // actor-swap draws). pcModel false: the 1998 PC files have no model of it (the base's body with --models pc)
     struct PmExtra { const char* name; int32_t type; int base; const char* key; bool pcModel; };
-    static constexpr int kPmPcChars = 7, kPmCharCount = 35;
+    static constexpr int kPmPcChars = 7, kPmCharCount = 22;
     static const PmExtra* pm_extra(int ch)
     {
         static const PmExtra e[kPmCharCount - kPmPcChars] = {
@@ -189,21 +189,17 @@ public:
             {"Researcher (woman, 3)", 26, 5, "w3", true}, {"Researcher (woman, 4)", 27, 5, "w4", true},
             {"Dr. Curien", 60, 6, "curien", true}, {"Dr. Curien (Dead)", 78, 6, "curien2", true},
             {"Sophie (zombie)", 67, 5, "zsophie", false},
-            // zombies as characters (user 2026-12-12): offered only where pm_probe finds the human skeleton (the
-            // body is drawn as the actor only when its part tree is the players': Runtime::pm_probe_extras)
-            {"Sam", 11, 6, "zsam", false}, {"Simon", 16, 6, "zsimon", false}, {"Neil", 28, 6, "zneil", false},
-            {"Cyril", 29, 6, "zcyril", false}, {"Samson", 30, 6, "zsamson", false}, {"Harris", 31, 6, "zharris", false},
-            {"Gilmore", 32, 6, "zgilmore", false}, {"Bentley", 33, 6, "zbentley", false}, {"Robert", 53, 6, "zrobert", false},
-            {"Burner", 84, 6, "zburner", false}, {"Disiprin", 52, 6, "zdisiprin", false}, {"Debu", 12, 6, "zdebu", false},
-            {"Neozom", 56, 6, "zneozom", false}, {"Syndy", 10, 6, "zsyndy", false}, {"Baba", 66, 6, "zbaba", false},
+            // zombies as characters (user 2026-12-12): Sam and Neil have 18 joints against the players' 20, so their parts
+            // are paired with the players' (Runtime::role_swap_dress); drawn with area 1's textures (actor_areas_update)
+            {"Sam", 11, 6, "zsam", false}, {"Neil", 28, 6, "zneil", false},
         };
         return ch >= kPmPcChars && ch < kPmCharCount ? &e[ch - kPmPcChars] : nullptr;
     }
-    // zombie extras (ch >= kPmZombieFirst) are offered only when pm_probe_extras found their skeleton fits (false until then)
+    // zombie extras (ch >= kPmZombieFirst) (all offered: the retargeted ones)
     static constexpr int kPmZombieFirst = 20;
     static std::array<bool, kPmCharCount>& pm_avail_table()
     {
-        static std::array<bool, kPmCharCount> a = [] { std::array<bool, kPmCharCount> v; v.fill(true); for (int i = kPmZombieFirst; i < kPmCharCount; ++i) v[size_t(i)] = false; return v; }();
+        static std::array<bool, kPmCharCount> a = [] { std::array<bool, kPmCharCount> v; v.fill(true); return v; }();
         return a;
     }
     static bool pm_available(int ch) { return ch >= 0 && ch < kPmCharCount && pm_avail_table()[size_t(ch)]; }

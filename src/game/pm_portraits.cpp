@@ -97,7 +97,7 @@ Cam camFor(int type)
 // one's brighter flat colour (as the PC's small pictures: blue, amber, brown...). Dr. Curien grey, his dead self
 // maroon (user 2026-10-28)
 struct Ground { uint8_t big[3], small[3]; };
-constexpr Ground kGrounds[28] = {
+constexpr Ground kGrounds[15] = {
     {{10, 18, 44}, {24, 56, 150}},    // Researcher (1): navy
     {{44, 26, 6}, {160, 97, 0}},      // (2): brown / amber
     {{8, 34, 22}, {20, 110, 60}},     // (3): green
@@ -111,11 +111,7 @@ constexpr Ground kGrounds[28] = {
     {{52, 52, 56}, {112, 112, 118}},  // Dr. Curien: grey
     {{64, 6, 12}, {124, 16, 26}},     // Dr. Curien (Dead): maroon
     {{20, 36, 16}, {64, 100, 40}},    // Sophie (zombie): sick green
-    // the zombie characters: a sickly ground each, cycled
-    {{20, 36, 16}, {64, 100, 40}}, {{36, 20, 20}, {120, 60, 60}}, {{16, 28, 40}, {50, 90, 130}}, {{36, 30, 14}, {120, 100, 40}},
-    {{30, 16, 36}, {100, 50, 110}}, {{14, 36, 32}, {40, 110, 100}}, {{40, 24, 14}, {130, 80, 40}}, {{22, 22, 40}, {70, 70, 140}},
-    {{36, 36, 14}, {120, 120, 40}}, {{40, 14, 14}, {130, 40, 40}}, {{18, 30, 18}, {60, 100, 60}}, {{30, 30, 34}, {100, 100, 110}},
-    {{34, 18, 28}, {110, 60, 90}}, {{16, 32, 24}, {50, 105, 75}}, {{38, 26, 10}, {125, 90, 25}},
+    {{20, 36, 16}, {64, 100, 40}}, {{36, 20, 20}, {120, 60, 60}},   // the zombie characters: Sam, Neil
 };
 
 uint8_t clamp8(float v) { return uint8_t(std::clamp(v, 0.0f, 255.0f)); }

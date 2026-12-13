@@ -19,6 +19,7 @@
 #include "game/horde.h"
 #include "game/model_mix.h"
 #endif
+#include "game/skeleton_match.h"
 #include "game/weapons.h"
 #include "port/game.h"
 
@@ -713,9 +714,6 @@ public:
     void coop4_scene_bodies();
     std::map<uint64_t, std::map<uint32_t, uint32_t>> coop4PartMaps_;   // (from type, to type) -> part / shadow model map
     const std::map<uint32_t, uint32_t>& coop4_part_map(int from, int to);
-    // zombie characters (port::Game::kPmZombieFirst..): marks the ones whose part tree is the players' (a body the
-    // actor swap can draw) in Game::pm_avail_table; the others stay out of the Character Select list
-    void pm_probe_extras();
     // the copy's model for a draw the part map does not know: a head (role class 1) drawn with another model (the
     // ending's G talks: his head's mouth frames 0x282..0x291) -> the copy's own head of that joint; else the model
     uint32_t coop4_copy_model(const std::map<uint32_t, uint32_t>& map, int from, int to, const DrawModel& d);
@@ -740,6 +738,18 @@ public:
     // a type whose part tree differs keeps the role's own body), players 3 / 4's copies are made with it. Only the
     // viewer sets it (all -1 otherwise: nothing changes)
     int actorSwap[4] = {-1, -1, -1, -1};
+    // zombie characters (Sam, Neil: 18 joints against the players' 20): their parts paired with the players' (skeleton_match.h)
+    std::set<int> roleSwapTypes;
+    std::vector<uint32_t> roleSwapModels_;
+    struct RoleSwapPlan {   // the borrowed type's part tree and, for each of its parts, the one whose motion it follows
+        skel::Node src, dst;
+        std::map<const skel::Node*, const skel::Node*> srcOf;
+    };
+    std::map<uint64_t, std::unique_ptr<RoleSwapPlan>> roleSwapPlans_;
+    const RoleSwapPlan* role_swap_plan(int from, int to);   // nullptr: the two are not shaped alike
+    // the body's draws and skins as the plan's other type, added to dOut / sOut; false: nothing to place
+    bool role_swap_dress(uint32_t body, int to, const RoleSwapPlan& plan, size_t nDraw, size_t nSkin,
+                         std::vector<DrawModel>& dOut, std::vector<SkinDraw>& sOut);
     void actor_swap(size_t nDraw, size_t nSkin);   // players 1 / 2's draws of [0, nDraw) / [0, nSkin)
     // actors2: an actor's own extras and motions (game/creature.cpp): the women (Sophie, the zombie Sophie, the
     // researchers on the woman's body) play the game's woman's version of a motion (actor_motion: the jump down's

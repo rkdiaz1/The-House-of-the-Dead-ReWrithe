@@ -114,6 +114,10 @@ public:
     long long heldFrames[kWeapons] = {}, reloadingFrames[kWeapons] = {};
     int dropped = 0, taken = 0;     // Drops: pickups made / taken
     int reloadSeat = 0;             // the seat whose reload sound plays (the reload cue's)
+    // Randomizer (2026-12-23): every `rouletteEvery` frames of play each seat in play is given a weapon drawn from the
+    // seed (full magazine and reserve) and holds it; 0: off. The weapons' own stream is seeded by roulette()
+    int rouletteEvery = 0;
+    void roulette(uint32_t seed, int every) { rng_ = seed * 2654435761u ^ 0x57504E53u; rouletteEvery = every; }
 
     bool on() const { return mode != Off; }
     void begin(Runtime& rt, Mode m);

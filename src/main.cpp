@@ -66,6 +66,7 @@
 // the teaser guards) as a Markdown table sorted by calls per 1,000 frames, with the first frame.
 
 #include "game/audio.h"
+#include "port/randomizer.h"
 #include "game/bot.h"
 #include "game/chapters.h"
 #include "game/lives.h"
@@ -2019,6 +2020,9 @@ std::string gSurvivalScoresFile;   // survival_scores.txt in the settings folder
 // 1-3 Low / Normal / High: --horde-mode [size] / --horde-size, the menu's More Modes > Horde + Chapter Select) and the
 // menu's setting (Horde Size: <name>)
 static int gHordeSize = 0, gHordeMenuSize = 2;
+// Randomizer (port/randomizer.h): More Modes' item: 0 off, 1 a seed drawn for each game, 2.. that seed minus 1
+static int gRandMenu = 0;
+static uint32_t gRandRun = 0;   // the running game's seed
 static bool unreleasedGame() { return gHordeSize > 0; }
 #else
 static constexpr bool unreleasedGame() { return false; }
@@ -7038,6 +7042,29 @@ int main(int argc, char* argv[])
         // at the PC's 60 Hz (pc_main_loop 0x419168: timeGetTime x 60 / 1000) with Game Speed Auto, as PC Mode, so the
         // fight and its clock (1000 / 60 ms a tick) go as on the PC; it ran at the arcade's 57.52 Hz (the times 4 % long)
         gBossTick = bossModeOpt && chapterStart ? 1 : 0;
+        // Randomizer (port/randomizer.h, 2026-12-23): the story's creatures as other types of their chapter, a weapon
+        // drawn every 25 s, a creature count (Horde's copies) drawn for each chapter; all from the game's seed
+        game::Weapons::Mode randomWeapons = game::Weapons::Off;
+        int randomHorde = 0;
+        port::gRandomizer.end();
+        if (gRandMenu > 0 && chapterStart && !gNet && gSurvivalArena < 0 && !bossModeOpt && gHordeSize == 0 && !gTotd) {
+            if (chapter == 0 || gRandRun == 0)
+                gRandRun = gRandMenu >= 2 ? uint32_t(gRandMenu - 1) : uint32_t(SDL_GetTicks()) % 99999u + 10u;
+            port::gRandomizer.begin(gRandRun);
+            randomWeapons = game::Weapons::Drops;
+            randomHorde = int(port::Randomizer::mix(gRandRun, uint32_t(chapter) + 1) % 4);   // 0 none, 1 low .. 3 high
+            SDL_Log("Randomizer: seed %u, chapter %d, creature copies %d", gRandRun, int(chapter), randomHorde);
+        }
+#if HOTD_HORDE
+        if (randomHorde > 0)
+            r.horde.begin(r, randomHorde);
+#endif
+        if (randomWeapons != game::Weapons::Off) {
+            r.weapons.begin(r, randomWeapons);
+            r.weapons.roulette(gRandRun * 31u + uint32_t(chapter), 1500);
+            r.weapons.notice[0] = "SEED " + std::to_string(gRandRun);
+            r.weapons.noticeUntil[0] = r.frameCount + 300;
+        }
 #if HOTD_HORDE
         // Horde Mode (game/horde.h): the arcade game with copies of its creatures (local games only; before the
         // chapter's start: its extra body slots size the skin buffers at the heap reset)
@@ -13829,6 +13856,10 @@ int main(int argc, char* argv[])
                 saveCfg();
             };
             fe.sonicValue = [&]() { return std::string(game::sonicName(menu.cfg.sonic)); };
+            fe.randomizerValue = []() {
+                return gRandMenu == 0 ? std::string("Off") : gRandMenu == 1 ? std::string("New seed") : "Seed " + std::to_string(gRandMenu - 1);
+            };
+            fe.onRandomizer = []() { gRandMenu = (gRandMenu + 1) % 11; gRandRun = 0; };
             fe.onSonic = [&, saveCfg]() { menu.cfg.sonic = (menu.cfg.sonic + 1) % game::kSonicPresets; saveCfg(); };
             // Survival Mode (game/survival.h): More Modes' Survival (the arena chosen there; Sonic Mode's preset applies to it)
             // (their items only when built in; null callbacks leave them out)

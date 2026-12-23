@@ -12,6 +12,7 @@
 // sprite clear, NEXTEV sends no sound commands at a chapter's end, the spawn opcodes skip kinds with no routine
 // (ENTB2 / ENTB3 / ENTBE) and ENTB places through the PC's software matrices.
 #include "port/game.h"
+#include "port/randomizer.h"
 
 namespace hotd::port {
 
@@ -219,13 +220,19 @@ template <class P> void Game<P>::evt_entb_record(uint32_t rec)
 {
     Tgp::Out none;
     {
+        uint8_t type = mem.at<uint8_t>(rec + 0x24);
+        int16_t life = int16_t(mem.at<uint16_t>(rec + 0x22));
+        // Randomizer (port/randomizer.h): the record's creature as another type of the chapter's, same set-up
+        if (gRandomizer.on)
+            gRandomizer.pick(mem.at<int8_t>(G::chapter), rec, mem.u32(rec), mem.u32(rec + 4), mem.at<uint16_t>(rec + 0x26),
+                             int16_t(mem.at<uint8_t>(rec + 0x25)), life, type);
         const uint32_t t = task_create(mem.u32(G::obj_kinds + mem.u32(rec) * 4), P::pc ? 0x3D0 : 0x3C8);
         task_clear_work(t);
         of<uint8_t>(t, 0x3C4) &= uint8_t(0xFD);
         of<uint32_t>(t, 0x58) = mem.u32(rec + 4) | 1;
-        of<uint16_t>(t, 0xCC) = mem.at<uint8_t>(rec + 0x24);
+        of<uint16_t>(t, 0xCC) = type;
         of<uint16_t>(t, 0x64) = mem.at<uint8_t>(rec + 0x25);
-        const uint16_t hp = mem.at<uint16_t>(rec + 0x22);
+        const uint16_t hp = uint16_t(life);
         of<uint16_t>(t, 0x72) = hp;
         of<uint16_t>(t, 0x70) = hp;
         const uint32_t mode = mem.at<uint16_t>(rec + 0x20) & 3;

@@ -277,8 +277,6 @@ public:
     bool coopNoVr = false;   // fix140a: a VR run (user 2026-11-10: single player only): Co-op greyed, "Not available in VR"
     bool vrNote = false;     // vr3: a VR run: the main menu's controls line says to put the headset on when the game starts
     std::function<std::string()> sonicValue;    // Sonic Mode's value ("Off" ...; null: the item is left out)
-    std::function<std::string()> randomizerValue;   // the Randomizer's value ("Off", "New seed", "Seed 3"; null: left out)
-    std::function<void()> onRandomizer;             // clicked: the next one
     std::function<void()> onSonic;              // Sonic Mode clicked: the next preset (the item is rebuilt)
     // Survival Mode (game/survival.h; More Modes): "Survival" asks the players and starts the arena shown on the item below it
     // ("Survival Arena: <name>", a click: the next arena). Null: the items are left out

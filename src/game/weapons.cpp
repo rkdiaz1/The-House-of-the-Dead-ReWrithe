@@ -680,14 +680,6 @@ void Weapons::afterFrame(Runtime& rt)
         }
         if (!live)
             continue;
-        if (rouletteEvery > 0 && shotsOn && rt.frameCount % uint64_t(rouletteEvery) == 0 && s.reload == 0) {
-            const int w = int(next() % uint32_t(kWeapons));   // (any of them, the handgun too: the others run out)
-            give(rt, p, w);
-            if (w != s.cur) {
-                s.mag[s.cur] = pl.rounds;
-                select(rt, p, w);
-            }
-        }
         s.mag[s.cur] = pl.rounds;
         rt.survivalRounds[p] = magazine(p, s.cur);
         if (shotsOn)   // (the balance runs' line: summary's held=)

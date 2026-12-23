@@ -64,6 +64,3 @@
 {"Everyone: the people too (Rogan and G in the cut-scenes, Sophie, the researchers)", "Everyone: the people too", "Todos: as pessoas também (Rogan e G nas cenas, Sophie, os pesquisadores)"},
 {"The bosses' heads too", "The bosses' heads too", "As cabeças dos chefes também"},
 {"This mod's own settings", "This mod's own settings", "Os ajustes deste mod"},
-{"Other creatures and researchers, a character drawn for you, a new weapon every 25 s, random crowds (click: on / off)", "Other creatures and researchers, a character and a weapon every 25 s drawn for you, random crowds (tap: on / off)", "Outros inimigos e pesquisadores, personagem sorteado, arma nova a cada 25 s, hordas aleatórias (toque: liga / desliga)"},
-{"Randomizer: Off", "Randomizer: Off", "Randomizer: Desligado"},
-{"Randomizer: On", "Randomizer: On", "Randomizer: Ligado"},

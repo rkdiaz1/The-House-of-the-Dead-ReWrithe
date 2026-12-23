@@ -931,13 +931,6 @@ std::vector<Frontend::MainItem> Frontend::mainMenuItems()
                                  if (onSonic) onSonic();
                                  screenMainMenu();
                              }});
-        if (randomizerValue)
-            items.push_back({-1, "Randomizer: " + randomizerValue(),
-                             "Other creatures and researchers, a character drawn for you, a new weapon every 25 s, random crowds (click: on / off)",
-                             [this]() {
-                                 if (onRandomizer) onRandomizer();
-                                 screenMainMenu();
-                             }});
         items.push_back({-1, "Back", "Back to the main menu (Escape)", group(kGroupTop)});
     } else if (grp == kGroupSurvival) {   // menu141: Survival's arenas, one picked plays it (the players asked first)
         heading("Survival");

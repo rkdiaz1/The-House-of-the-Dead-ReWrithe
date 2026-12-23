@@ -2020,7 +2020,7 @@ std::string gSurvivalScoresFile;   // survival_scores.txt in the settings folder
 // 1-3 Low / Normal / High: --horde-mode [size] / --horde-size, the menu's More Modes > Horde + Chapter Select) and the
 // menu's setting (Horde Size: <name>)
 static int gHordeSize = 0, gHordeMenuSize = 2;
-// Randomizer (port/randomizer.h): More Modes' item: 0 off, 1 a seed drawn for each game, 2.. that seed minus 1
+// Randomizer (port/randomizer.h): More Modes' item: 0 off, 1 on (a seed drawn for each game)
 static int gRandMenu = 0;
 static uint32_t gRandRun = 0;   // the running game's seed
 static bool unreleasedGame() { return gHordeSize > 0; }
@@ -7049,7 +7049,7 @@ int main(int argc, char* argv[])
         port::gRandomizer.end();
         if (gRandMenu > 0 && chapterStart && !gNet && gSurvivalArena < 0 && !bossModeOpt && gHordeSize == 0 && !gTotd) {
             if (chapter == 0 || gRandRun == 0)
-                gRandRun = gRandMenu >= 2 ? uint32_t(gRandMenu - 1) : uint32_t(SDL_GetTicks()) % 99999u + 10u;
+                gRandRun = uint32_t(SDL_GetTicks()) % 99999u + 10u;
             port::gRandomizer.begin(gRandRun);
             randomWeapons = game::Weapons::Drops;
             randomHorde = int(port::Randomizer::mix(gRandRun, uint32_t(chapter) + 1) % 4);   // 0 none, 1 low .. 3 high
@@ -13857,9 +13857,9 @@ int main(int argc, char* argv[])
             };
             fe.sonicValue = [&]() { return std::string(game::sonicName(menu.cfg.sonic)); };
             fe.randomizerValue = []() {
-                return gRandMenu == 0 ? std::string("Off") : gRandMenu == 1 ? std::string("New seed") : "Seed " + std::to_string(gRandMenu - 1);
+                return std::string(gRandMenu ? "On" : "Off");
             };
-            fe.onRandomizer = []() { gRandMenu = (gRandMenu + 1) % 11; gRandRun = 0; };
+            fe.onRandomizer = []() { gRandMenu = 1 - gRandMenu; gRandRun = 0; };
             fe.onSonic = [&, saveCfg]() { menu.cfg.sonic = (menu.cfg.sonic + 1) % game::kSonicPresets; saveCfg(); };
             // Survival Mode (game/survival.h): More Modes' Survival (the arena chosen there; Sonic Mode's preset applies to it)
             // (their items only when built in; null callbacks leave them out)
@@ -16358,6 +16358,11 @@ int main(int argc, char* argv[])
                     action = csAction;
                     csAction = -1;
                     std::copy(csKeepPc, csKeepPc + 4, fe.pcChars);   // (PC Mode's own picks as they were)
+                } else if (gRandMenu && (action == 0 || action == 6) && !gTotd && !gNet && !gPcMode) {
+                    // Randomizer: no Character Select, every seat plays a character drawn now (looks only; never "none")
+                    for (int k = 0; k < 4; ++k)
+                        gCharPick[k] = k < menu.cfg.players ? 1 + int(port::Randomizer::mix(uint32_t(SDL_GetTicks()), uint32_t(k) + 9u) % uint32_t(port::Game<port::A>::kPmCharCount - 1)) : 0;
+                    SDL_Log("Randomizer: characters %d %d %d %d", gCharPick[0], gCharPick[1], gCharPick[2], gCharPick[3]);
                 } else if ((action == 0 || action == 6) && menu.cfg.charSelect && inputTestFile.empty() &&
                            !gTotd && !gNet && !gPcMode) {   // (--input-test: its menu walks start the game directly;
                     // user 2026-11-13: never after PC Mode, which has its own character screen)

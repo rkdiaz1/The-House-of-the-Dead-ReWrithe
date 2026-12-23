@@ -933,7 +933,7 @@ std::vector<Frontend::MainItem> Frontend::mainMenuItems()
                              }});
         if (randomizerValue)
             items.push_back({-1, "Randomizer: " + randomizerValue(),
-                             "Other creatures, a new weapon every 25 s, random crowds; the seed repeats a game (click: next)",
+                             "Other creatures and researchers, a character drawn for you, a new weapon every 25 s, random crowds (click: on / off)",
                              [this]() {
                                  if (onRandomizer) onRandomizer();
                                  screenMainMenu();
